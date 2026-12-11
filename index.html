@@ -1,22 +1,13 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ICCI 复习</title>
-  <link rel="stylesheet" href="style.css">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>ICCI StudyFormer · 六小时冲刺</title><link rel="stylesheet" href="./style.css?v=26520726c3"><script defer src="./app.js?v=a313c83b64"></script>
 </head>
-<body>
-  <header class="top">
-    <div>
-      <p class="kicker" id="subtitle">上海交通大学 · 创意设计学院</p>
-      <h1 id="title">ICCI 复习</h1>
-    </div>
-  </header>
-  <nav class="tabs" id="tabs" aria-label="复习栏目"></nav>
-  <main id="main">
-    <p class="empty">正在打开…</p>
-  </main>
-  <script src="app.js"></script>
-</body>
-</html>
+<body><header><div><strong>StudyFormer</strong><span>ICCI 617 / 811</span></div><label class="import">导入私有题库<input id="file" type="file" accept=".json,application/json"></label></header>
+<main><section class="hero"><div class="eyebrow">ICCI / 360 MIN</div><h1>六小时冲刺</h1><p>闭卷搭框架，按采分点改写，再换题提取。</p><small>140 分是能力训练目标。自评仅用于定位失分。</small><div class="progress"><progress id="progress" max="360" value="0"></progress><span id="minutes"></span></div></section>
+<p id="status" role="status">导入随附的私有题库 JSON 开始训练。题库、答案和进度保存在当前浏览器。</p>
+<div class="layout"><aside><h2>训练路线</h2><div id="route"></div></aside>
+<section class="desk" aria-label="训练区"><nav id="tabs"><button data-mode="write">限时作答</button><button data-mode="cards">逻辑卡</button><button data-mode="errors">错题回炉</button></nav><div id="panel"></div></section></div></main>
+<footer>训练资料保存在此浏览器，换设备请重新导入题库。</footer></body></html>

@@ -1,72 +1,194 @@
-const tabs = document.getElementById("tabs");
-const main = document.getElementById("main");
-
-function showEmpty(text) {
-  main.innerHTML = "";
-  const p = document.createElement("p");
-  p.className = "empty";
-  p.textContent = text;
-  main.appendChild(p);
+'use strict';
+const $ = id => document.getElementById(id);
+const key = 'icci-studyformer-v1';
+const phases = [
+  ['人机共创',55,'S1','先冷启动，再回提 05 / 12 / 13，写一段解释人如何保留审美判断。', ['05','12','13','01']],
+  ['遗产活化',55,'S2','先回提 S1，再练 04 / 02 / 06。把史实、推断与创作分层。', ['04','02','06','10']],
+  ['智能组织',55,'S3','回提前两关，写清岗位、知识与反馈如何连到价值。', ['08','11','13']],
+  ['文化出海',55,'S4','练 09 / 07 / 03，再给每项传播风险匹配一项措施。', ['09','07','03']],
+  ['模考迁移',60,'模考','两科交错练。617 压缩分论点；811 补用户旅程、预算和指标。', ['14','15']],
+  ['冷启动验收',80,'变式','盲抽薄弱卡，再限时写一篇论述。最后回炉一个漏点，复核案例边界。', []]
+];
+const initial = {phase:0,mode:'write',done:[],reviews:{},attempts:{},timers:{},selection:{}};
+let state;
+try { state = {...initial,...JSON.parse(localStorage.getItem(key))}; } catch { state = {...initial}; }
+function save() {
+  try { localStorage.setItem(key,JSON.stringify(state)); }
+  catch { $('status').textContent='浏览器无法写入本地保存。本页仍可训练，刷新可能丢失进度。'; }
 }
-
-function renderItems(data) {
-  const items = Array.isArray(data.items) ? data.items : [];
-  if (!items.length) {
-    showEmpty("这一栏还没有内容。");
+function el(tag, text, cls) {
+  const node = document.createElement(tag);
+  if (text) node.textContent=text;
+  if (cls) node.className=cls;
+  return node;
+}
+function button(text, click, cls) {
+  const b=el('button',text,cls);
+  b.type='button'; b.onclick=click;
+  return b;
+}
+function row(...items) { const r=el('div',null,'row'); r.append(...items); return r; }
+function update(changes) { Object.assign(state,changes); save(); render(); }
+function dataValid(d) {
+  const str = v => typeof v==='string' && v.trim().length>0;
+  const unique = rows => new Set(rows.map(x=>x.id)).size===rows.length;
+  return d && Array.isArray(d.cards) && d.cards.length===15 &&
+    d.cards.every(c=>c && [c.id,c.name,c.prompt,c.answer].every(str)) && unique(d.cards) &&
+    Array.isArray(d.questions) && d.questions.length && d.questions.every(q=>q &&
+      [q.id,q.group,q.subject,q.title,q.prompt,q.answer].every(str) &&
+      Array.isArray(q.points) && q.points.length && q.points.every(str)) && unique(d.questions);
+}
+$('file').onchange=async event=>{
+  const file=event.target.files[0];
+  if (!file) return;
+  try {
+    if (file.size>2000000) throw new Error();
+    const data=JSON.parse(await file.text());
+    if (!dataValid(data)) throw new Error();
+    update({data});
+  } catch { $('status').textContent='导入失败。请选择随附的 ICCI 私有题库 JSON。'; }
+  event.target.value='';
+};
+$('tabs').onclick=e=>{if(e.target.dataset.mode) update({mode:e.target.dataset.mode});};
+function render(){
+  const total=state.done.reduce((sum,i)=>sum+phases[i][1],0);
+  $('progress').value=total; $('minutes').textContent=total+' / 360 分钟';
+  if(state.data) $('status').textContent=state.data.cards.length+' 张逻辑卡 · '+state.data.questions.length+' 道训练题 · 答案与进度仅保存在此浏览器';
+  $('route').replaceChildren(...phases.map(([name,min],i)=>{
+    const b=button(name,()=>update({phase:i,mode:'write'}));
+    b.setAttribute('aria-pressed',String(i===state.phase));
+    b.append(el('small',(state.done.includes(i)?'已完成 · ':'')+min+' 分钟'));
+    return b;
+  }));
+  for(const b of $('tabs').children) b.setAttribute('aria-pressed',String(b.dataset.mode===state.mode));
+  const p=$('panel'); p.replaceChildren();
+  if(!state.data){
+    p.append(el('h2','导入题库开始训练'),el('p','点击右上角，选择随附的 ICCI 私有题库 JSON。导入后即可开始第一关。'));
     return;
   }
-  main.innerHTML = "";
-  for (const item of items) {
-    const article = document.createElement("article");
-    article.className = "item";
-    if (item.title) {
-      const h = document.createElement("h2");
-      h.textContent = item.title;
-      article.appendChild(h);
-    }
-    const p = document.createElement("p");
-    p.textContent = item.body || "";
-    article.appendChild(p);
-    main.appendChild(article);
-  }
+  if(state.mode==='cards') renderCards(p);
+  else if(state.mode==='errors') renderErrors(p);
+  else renderWrite(p);
 }
-
-async function loadSection(section) {
-  for (const button of tabs.querySelectorAll("button")) {
-    button.setAttribute("aria-current", button.dataset.id === section.id ? "true" : "false");
-  }
-  try {
-    const res = await fetch(section.file, { cache: "no-store" });
-    if (!res.ok) throw new Error("missing");
-    renderItems(await res.json());
-  } catch (err) {
-    showEmpty("这一栏的内容文件还读不到。");
-  }
+function renderCards(p){
+  const ordered=[...state.data.cards].sort((a,b)=>{
+    const priority=c=>{
+      const review=state.reviews[c.id];
+      return review ? (review.due<=Date.now()?0:3) : (phases[state.phase][4].includes(c.id)?1:2);
+    };
+    return priority(a)-priority(b)||(state.reviews[a.id]?.due||0)-(state.reviews[b.id]?.due||0);
+  });
+  const c=ordered.find(x=>x.id===state.selection.card)||ordered[0];
+  const due=ordered.filter(x=>state.reviews[x.id]?.due<=Date.now()).length;
+  p.append(el('h2','主动提取'),el('p',due+' 张到期。由题干信号回想模型、三步机制和一个边界。'));
+  const select=el('select'); select.setAttribute('aria-label','选择逻辑卡');
+  ordered.forEach(x=>{const o=el('option','卡 '+x.id+' · '+x.prompt);o.value=x.id;select.append(o);});
+  select.value=c.id;select.onchange=()=>{state.selection.card=select.value;save();render();};
+  p.append(select,el('h3',c.prompt));
+  const attempt=state.attempts['card'+c.id]??={};
+  field(p,'先写下你的记忆',attempt,'draft','三个关键词 → 一条机制链 → 一个边界');
+  const reveal=button('核对原模型',()=>{
+    const result=el('div',null,'feedback');
+    result.append(el('h3',c.name),el('p',c.answer,'reference'),
+      row(...[['断链 · 10 分钟',10],['勉强提取 · 35 分钟',35],['能独立展开 · 90 分钟',90]].map(([label,min])=>
+        button(label,()=>{state.reviews[c.id]={due:Date.now()+min*60000};delete state.selection.card;save();render();})
+      )));
+    reveal.replaceWith(result);
+  },'primary');
+  p.append(reveal);
 }
-
-async function boot() {
-  const res = await fetch("content/site.json", { cache: "no-store" });
-  const site = await res.json();
-  document.getElementById("title").textContent = site.title || "ICCI 复习";
-  document.getElementById("subtitle").textContent = site.subtitle || "";
-  document.title = site.title || "ICCI 复习";
-  const sections = site.sections || [];
-  tabs.innerHTML = "";
-  for (const section of sections) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.dataset.id = section.id;
-    button.textContent = section.name;
-    button.addEventListener("click", () => {
-      history.replaceState(null, "", "#" + section.id);
-      loadSection(section);
+function field(parent,label,obj,key,hint){
+  const wrap=el('label',label,'field'), area=el('textarea');
+  area.value=obj[key]||'';area.placeholder=hint;
+  area.oninput=()=>{area.setCustomValidity('');obj[key]=area.value;save();};
+  wrap.append(area);parent.append(wrap);
+  return area;
+}
+function renderErrors(p){
+  p.append(el('h2','错题回炉'));
+  const missed=state.data.questions.filter(q=>state.attempts[q.id]?.missed);
+  if(!missed.length){p.append(el('p','错题本为空。核对答案后可以把题目加入回炉。'));return;}
+  missed.forEach(q=>p.append(el('p',q.subject+' · '+q.prompt),
+    button('闭卷重做',()=>{state.selection['phase'+state.phase]=q.id;
+      state.attempts[q.id].retry={}; delete state.timers[q.id+'-retry'];
+      update({mode:'write',retry:q.id});})));
+}
+function renderWrite(p){
+  const [name,min,group,note]=phases[state.phase];
+  const phaseKey='phase'+state.phase;
+  const pool=state.data.questions.filter(q=>q.group===group);
+  const q=state.data.questions.find(q=>q.id===state.retry&&q.id===state.selection[phaseKey])||
+    pool.find(q=>q.id===state.selection[phaseKey])||pool[0]||state.data.questions[0];
+  const attempt=state.attempts[q.id]??={};
+  // A retry has its own draft, countdown and feedback gate.
+  const retry=state.retry===q.id;
+  const draft=retry?(attempt.retry??={}):attempt;
+  const select=el('select');select.setAttribute('aria-label','选择训练题');
+  const choices=pool.includes(q)?pool:[q,...pool];
+  choices.forEach((x,i)=>{
+    const o=el('option',x.subject+' · '+(x.group.startsWith('S')?x.group:x.title)+' · 第 '+(i+1)+' 题');
+    o.value=x.id;select.append(o);
+  });
+  select.value=q.id;select.onchange=()=>{state.selection[phaseKey]=select.value;update({retry:null});};
+  p.append(el('h2',name+' · '+min+' 分钟'),el('p',note,'muted'),select,
+    el('span',q.subject+' / '+q.group+(retry?' / 回炉':''),'tag'),el('h3',q.prompt));
+  const clock=el('span',null,'clock'), timerKey=q.id+(retry?'-retry':'');
+  const timer=state.timers[timerKey]??={ms:60000};
+  function left(){return timer.end?Math.max(0,timer.end-Date.now()):timer.ms;}
+  const toggle=button('开始',()=>{
+    if(timer.end){timer.ms=left();delete timer.end;}
+    else {if(!timer.ms)timer.ms=timer.duration||60000;timer.end=Date.now()+timer.ms;}
+    save();tick();
+  },'primary');
+  function tick(){
+    const sec=Math.ceil(left()/1000);
+    if(!sec&&timer.end){timer.ms=0;delete timer.end;save();}
+    clock.textContent=[Math.floor(sec/60),sec%60].map(n=>String(n).padStart(2,'0')).join(':');
+    toggle.textContent=timer.end?'暂停':sec?'开始 / 继续':'重新开始';
+  }
+  currentTick=tick;
+  const preset=(label,min)=>button(label,()=>{timer.duration=timer.ms=min*60000;delete timer.end;save();tick();});
+  p.append(row(clock,toggle,preset('60 秒框架',1),preset('15 分钟段落',15),preset('35 分钟论述',35)));
+  const textarea=field(p,'R1 · 闭卷作答',draft,'draft','先圈题眼，再写分论点、机制链和案例。');
+  const feedback=button('交卷并核对采分点',()=>{
+    if(!textarea.value.trim()){textarea.setCustomValidity('先写一句提纲再交卷');textarea.reportValidity();return;}
+    draft.submitted=true;
+    if(timer.end){timer.ms=left();delete timer.end;}
+    save();render();
+  },'primary');
+  if(!draft.submitted) p.append(feedback);
+  else {
+    const box=el('div',null,'feedback');box.append(el('h2','采分点自评'),el('p','只勾你的答案已经覆盖的要点。分值与采分点用于训练诊断。'));
+    const tally=el('p');
+    const checked=draft.checked??=[];
+    const refresh=()=>{tally.textContent='已覆盖 '+checked.length+' / '+q.points.length+' 项';};
+    q.points.forEach((point,i)=>{
+      const label=el('label',null,'check'), input=el('input');
+      input.type='checkbox';input.checked=checked.includes(i);
+      input.onchange=()=>{if(input.checked)checked.push(i);else checked.splice(checked.indexOf(i),1);if(checked.length<q.points.length)attempt.missed=true; save();refresh();};
+      label.append(input,el('span',point));box.append(label);
     });
-    tabs.appendChild(button);
+    refresh();box.append(tally);
+    const details=el('details');details.append(el('summary','展开机制、案例和参考论证'),el('p',q.answer,'reference'));box.append(details);
+    field(box,'R2 · 改写最薄弱的一段',draft,'r2','我的判断是什么？用哪项事实支持？因果机制是什么？在哪个条件下会失效？');
+    box.append(button(attempt.missed?'已在错题本 · 标为订正':'加入错题本',()=>{
+      if(attempt.missed&&!draft.r2?.trim()) {tally.textContent='先完成 R2 再标为订正。';return;}
+      attempt.missed=!attempt.missed;save();render();
+    }));
+    p.append(box);
   }
-  const wanted = location.hash.replace("#", "");
-  const first = sections.find((s) => s.id === wanted) || sections[0];
-  if (first) loadSection(first);
-  else showEmpty("还没有栏目。");
+  const rotated=[...pool.slice(pool.indexOf(q)+1),...pool.slice(0,pool.indexOf(q)+1)];
+  const next=rotated.find(x=>x.subject!==q.subject&&!state.attempts[x.id]?.submitted) ||
+    rotated.find(x=>!state.attempts[x.id]?.submitted) || rotated.find(x=>x.subject!==q.subject) || rotated[0];
+  p.append(row(
+    button('换题 / 交错练',()=>{state.selection[phaseKey]=next?.id; update({retry:null});}),
+    button(state.done.includes(state.phase)?'撤销本关完成':'标记本关完成',()=>{
+      const i=state.phase;
+      update({done:state.done.includes(i)?state.done.filter(x=>x!==i):[...state.done,i]});
+    })
+  ));
+  tick();
 }
-
-boot().catch(() => showEmpty("站点目录还读不到。"));
+let currentTick;
+setInterval(()=>{if(state.mode==='write')currentTick?.();},250);
+render();
