@@ -1,0 +1,21 @@
+{
+  "title": "ICCI 复习",
+  "subtitle": "上海交通大学 · 创意设计学院",
+  "sections": [
+    {
+      "id": "617",
+      "name": "617",
+      "file": "content/617.json"
+    },
+    {
+      "id": "811",
+      "name": "811",
+      "file": "content/811.json"
+    },
+    {
+      "id": "notes",
+      "name": "笔记",
+      "file": "content/notes.json"
+    }
+  ]
+}

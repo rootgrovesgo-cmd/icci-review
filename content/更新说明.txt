@@ -1,0 +1,12 @@
+自己更新内容时，只改 content 文件夹里的文件。
+
+栏目名称在 content/site.json。
+每一栏的内容在对应的 json 里，例如 content/617.json。
+
+一条内容写成：
+{
+  "title": "标题",
+  "body": "正文"
+}
+
+多条就放进 items 数组。保存后重新打开页面即可。
