@@ -364,3 +364,127 @@ summary { min-height: 44px; padding-block: 9px; cursor: pointer; }
 @media (max-width: 680px) {
   body[data-mode="guide"] .layout > aside { display: none; }
 }
+
+/* Keep navigation and optional reference material outside the active worksheet. */
+body[data-mode="guide"][data-has-bank="true"] :is(.hero, .layout > aside),
+body[data-mode="guide"][data-has-bank="true"]:not([data-status-alert="true"]) #status { display: none; }
+body[data-mode="guide"][data-has-bank="true"] main {
+  max-width: 752px;
+  padding-block: 16px;
+}
+body[data-mode="guide"][data-has-bank="true"] .layout {
+  display: block;
+  margin: 0;
+}
+body[data-mode="guide"][data-has-bank="true"] .desk {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+#tabs:has(.practice-more) {
+  display: flex;
+  gap: 4px;
+  padding: 0;
+  margin-bottom: 14px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+#tabs:has(.practice-more) button { padding-inline: 12px; }
+#tabs .practice-more { margin-inline-start: auto; }
+#tabs .practice-more[open] { flex: 1 0 100%; }
+#tabs .practice-more summary {
+  width: fit-content;
+  padding-inline: 10px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 650;
+}
+#tabs .practice-more[open] summary { margin-inline-start: auto; }
+#tabs .practice-options { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
+#tabs .practice-more button { background: var(--surface); }
+#tabs .practice-more button[aria-pressed="true"] { background: #152f41; }
+
+#guide { display: grid; gap: 12px; min-width: 0; }
+.guide-step-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 10px;
+  padding-bottom: 9px;
+}
+.guide-caption, .guide-kicker {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+#guide .guide-card {
+  background: var(--surface);
+  border-color: var(--line);
+  padding: clamp(15px, 3vw, 24px);
+}
+#guide .trigger-prompt {
+  margin-block: 4px 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
+  font-size: clamp(18px, 2.4vw, 22px);
+  line-height: 1.55;
+}
+#guide .coach-fields { gap: 8px; }
+#guide .coach-fields fieldset {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+#guide .coach-fields legend { padding: 0; margin-bottom: 5px; font-weight: 680; }
+#guide .coach-fields .trigger-choice {
+  justify-content: flex-start;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 11px;
+  cursor: pointer;
+}
+#guide .coach-fields .trigger-choice:has(input:focus-visible) {
+  outline: 3px solid #177c6e;
+  outline-offset: 2px;
+}
+#guide .coach-answer { background: #f6faf9; }
+
+#guide :is(.guide-picker, .guide-own-answer, .guide-more-feedback, .guide-optional) {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding-inline: 10px;
+  background: var(--surface);
+}
+#guide :is(.guide-picker, .guide-own-answer, .guide-more-feedback, .guide-optional) > summary {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 650;
+}
+#guide :is(.guide-picker, .guide-own-answer, .guide-more-feedback, .guide-optional)[open] { padding-bottom: 9px; }
+#guide .guide-heading > .guide-picker[open] { flex: 1 0 100%; }
+#guide .guide-picker > .coach-label { font-size: 14px; font-weight: 650; color: var(--muted); }
+#guide .guide-picker > .coach-label select { margin-block: 4px 0; }
+#guide .guide-picker .trigger-filters { margin-block: 4px 10px; }
+#guide .guide-picker .guide-tabs { margin-block: 5px; }
+#guide .guide-picker .trigger-results:empty { display: none; }
+#guide .guide-own-answer { margin-top: 10px; }
+#guide .coach-warning:empty { display: none; }
+#guide .coach-actions { margin-top: 0; }
+#guide .coach-actions button:not(.primary) { color: var(--muted); }
+
+@media (max-width: 540px) {
+  body[data-mode="guide"][data-has-bank="true"] main { padding-inline: 12px; }
+  #tabs:has(.practice-more) button { padding-inline: 9px; }
+  #guide .coach-actions .primary { grid-column: 1 / -1; }
+}

@@ -14,8 +14,14 @@ function guidePosition(id,trigger){
   state.guide.id=id;
   state.guide.trigger=trigger;
   update({mode:'guide'});
+  focusGuidePrompt();
 }
 
+function focusGuidePrompt(){
+  const prompt=document.querySelector('#guide .trigger-prompt');
+  prompt?.focus({preventScroll:true});
+  prompt?.scrollIntoView({block:'nearest'});
+}
 function modelTitle(card){
   return card?.notion?.title||card?.name.split('｜')[1]||card?.name||'另一个模型';
 }
@@ -103,7 +109,7 @@ function triggerSearch(section,cards){
         const card=cards.get(id);
         for(const drill of card?.drills||[]){
           if(clean(drill.trigger).includes(value)||value.includes(clean(drill.trigger))){
-            matches.push(button(drill.trigger+' · '+drill.subject+' · 题位 '+id,()=>guidePosition(id,drill.trigger)));
+            matches.push(button(drill.trigger+' · '+drill.task,()=>guidePosition(id,drill.trigger)));
           }
         }
       }
@@ -120,6 +126,34 @@ function coachNextCard(cards,id){
   const index=order.indexOf(id);
   const rotated=[...order.slice(index+1),...order.slice(0,index)];
   return rotated.find(key=>!cards.get(key).drills.some(drill=>state.coach?.[key+':'+drill.trigger]?.done));
+}
+
+function guidePicker(cards,id,trigger){
+  const picker=el('details',null,'guide-picker');
+  picker.append(el('summary','换题'));
+  triggerSearch(picker,cards);
+  const label=el('label','按专题选题','coach-label');
+  const select=el('select');
+  const choices=new Map();
+  guideGroups.forEach(group=>{
+    const list=el('optgroup');
+    list.label=group.label;
+    group.cards.forEach(key=>{
+      for(const drill of cards.get(key)?.drills||[]){
+        const value=key+':'+drill.trigger;
+        const choice=el('option',drill.trigger+' · '+drill.task);
+        choice.value=value;
+        choices.set(value,[key,drill.trigger]);
+        list.append(choice);
+      }
+    });
+    if(list.children.length) select.append(list);
+  });
+  select.value=id+':'+trigger;
+  select.onchange=()=>guidePosition(...choices.get(select.value));
+  label.append(select);
+  picker.append(label);
+  return picker;
 }
 
 function renderGuide(panel){
@@ -142,34 +176,18 @@ function renderGuide(panel){
   const revealed=Boolean(attempt.revealed[stage]);
   const progress=order.filter(key=>cards.get(key).drills.some(item=>coach[key+':'+item.trigger]?.done)).length;
   const header=el('div',null,'guide-heading');
-  header.append(el('h2','从题干走到答案'),el('span',progress+' / '+order.length+' 条链已完成一题','tag'));
+  const caption=el('div');
+  caption.append(el('h2','命题导练'),el('p',progress+' / '+order.length+' 条链已练','guide-caption'));
+  header.append(caption,guidePicker(cards,id,drill.trigger));
   section.append(header);
-  triggerSearch(section,cards);
-  const family=guideGroups.find(group=>group.cards.includes(id));
-  const tabs=el('nav',null,'guide-tabs trigger-tabs');
-  tabs.setAttribute('aria-label','命题方向');
-  guideGroups.forEach(group=>{
-    const first=group.cards.find(key=>order.includes(key)&&!cards.get(key).drills.some(item=>coach[key+':'+item.trigger]?.done))||group.cards.find(key=>order.includes(key));
-    if(!first) return;
-    const tab=button(group.label,()=>guidePosition(first));
-    tab.setAttribute('aria-pressed',String(family===group));
-    tabs.append(tab);
-  });
-  section.append(tabs);
-  const routes=el('div',null,'trigger-filters');
-  routes.append(labeledSelect('当前题位',family.cards.filter(key=>order.includes(key)).map(key=>[key,'原卡 '+key]),id,guidePosition),
-    labeledSelect('原页命题触发词',card.drills.map(item=>[item.trigger,item.trigger]),drill.trigger,trigger=>guidePosition(id,trigger)));
-  section.append(routes);
-  const bar=el('ol',null,'guide-stagebar');
-  guideStages.forEach((label,i)=>{
-    const pill=el('li',(i+1)+' '+label,'guide-stage');
-    if(i===stage) pill.setAttribute('aria-current','step');
-    if(attempt.revealed[i]) pill.dataset.completed='true';
-    bar.append(pill);
-  });
   const box=el('article',null,'guide-card');
-  box.append(el('p',drill.subject+' · '+drill.task+' · 训练题','guide-counter'),
-    el('h3',drill.prompt,'trigger-prompt'),el('p','触发词 · '+drill.trigger,'tag'),bar);
+  const step=el('div',null,'guide-step-header');
+  const activeStep=el('strong',guideStages[stage]);
+  activeStep.setAttribute('aria-current','step');
+  step.append(el('span','第 '+(stage+1)+' / '+guideStages.length+' 步','guide-kicker'),activeStep);
+  const prompt=el('h3',stage===3?drill.transfer:drill.prompt,'trigger-prompt');
+  prompt.tabIndex=-1;
+  box.append(step,el('p',drill.subject+' · '+drill.trigger,'guide-caption'),prompt);
 
   const fields=el('div',null,'coach-fields');
   const feedback=el('div',null,'coach-answer');
@@ -187,12 +205,20 @@ function renderGuide(panel){
       question.append(label);
     });
     fields.append(question);
-    field(fields,'先写题目真正要你解释的结果',attempt,'diagnosis','按「'+drill.task+'」定位题目限定的对象和答题范围。').readOnly=revealed;
-    valid=()=>Boolean(attempt.chosen&&attempt.diagnosis?.trim());
+    const why=el('details',null,'guide-optional');
+    why.append(el('summary','写一句理由（可选）'));
+    field(why,'题目真正要你解释什么？',attempt,'diagnosis','按「'+drill.task+'」定位题目限定的对象和答题范围。').readOnly=revealed;
+    fields.append(why);
+    valid=()=>Boolean(attempt.chosen);
     if(revealed){
       coachText(feedback,attempt.chosen===id?'主链匹配':'再看题目真正要解释的对象',drill.diagnosis);
       coachText(feedback,'原链 · '+modelTitle(card),card.notion.chain+'\n记忆钩子 · '+card.notion.memory);
-      if(contrast) coachText(feedback,'相近链 · '+modelTitle(contrast),drill.contrast.reason);
+      if(contrast){
+        const compare=el('details',null,'guide-more-feedback');
+        compare.append(el('summary','什么时候用「'+modelTitle(contrast)+'」？'));
+        coachText(compare,'区分两条链',drill.contrast.reason);
+        feedback.append(compare);
+      }
     }
   } else if(stage===1){
     field(fields,'为这道题拟 2–3 个能直接上卷的小标题',attempt,'headings','每行写一个。先让标题回答题干，再安排前后关系。').readOnly=revealed;
@@ -211,13 +237,15 @@ function renderGuide(panel){
     valid=()=>Boolean(attempt.paragraph?.trim());
     if(revealed){
       coachText(feedback,'本题应写出的中间机制',drill.mechanism);
-      coachText(feedback,'案例里的可用证据',drill.caseUse||card.notion.caseHook);
-      coachText(feedback,'这段论证的边界',drill.boundary);
-      coachText(feedback,'参考段落',drill.sample);
-      modelSources(feedback,card,stage);
+      const references=el('details',null,'guide-more-feedback');
+      references.append(el('summary','看案例、边界和原页机制'));
+      coachText(references,'案例里的可用证据',drill.caseUse||card.notion.caseHook);
+      coachText(references,'这段论证的边界',drill.boundary);
+      coachText(references,'参考段落',drill.sample);
+      modelSources(references,card,stage);
+      feedback.append(references);
     }
   } else {
-    coachText(fields,'换一道问法',drill.transfer);
     const label=el('label','写一句新的开头或机制判断','coach-label');
     const draft=el('textarea');
     draft.value=attempt.transferAnswer||'';
@@ -233,13 +261,18 @@ function renderGuide(panel){
   }
   const warning=el('p',null,'coach-warning');
   warning.setAttribute('role','status');
-  box.append(fields);
-  if(revealed) box.append(feedback);
+  if(revealed){
+    const own=el('details',null,'guide-own-answer');
+    own.append(el('summary','看我的答案'),fields);
+    box.append(feedback,own);
+  } else {
+    box.append(fields);
+  }
   box.append(warning);
   const advance=()=>{
     if(!revealed){
       if(!valid()){
-        warning.textContent=stage===0?'先选一条主链，再写一句你的判题判断。':'先写一条自己的答案，再核对。';
+        warning.textContent=stage===0?'先选一条主链。':'先写一句自己的答案，再核对。';
         (fields.querySelector('input:not(:disabled):not(:checked)')||fields.querySelector('textarea'))?.focus();
         return;
       }
@@ -250,6 +283,7 @@ function renderGuide(panel){
     } else if(stage<3) {
       attempt.step=stage+1;
       update({});
+      focusGuidePrompt();
     } else {
       const next=coachNextCard(cards,id);
       if(next) guidePosition(next);
@@ -257,12 +291,11 @@ function renderGuide(panel){
     }
   };
   const actions=el('div',null,'guide-actions coach-actions');
-  const previous=button('上一步',()=>{attempt.step=stage-1;update({});});
-  previous.disabled=stage===0;
+  const previous=button('上一步',()=>{attempt.step=stage-1;update({});focusGuidePrompt();});
   const recall=button('盲抽这条',()=>{state.selection.card=id;update({mode:'cards'});});
   const nextLabel=(!revealed?['核对判题','核对标题','核对论证','完成迁移'][stage]:
     ['写自己的标题','开始写机制段','换题迁移',coachNextCard(cards,id)?'练下一条链':'进入闯关'][stage]);
-  actions.append(previous);
+  if(stage>0) actions.append(previous);
   if(revealed&&stage===3) actions.append(recall);
   actions.append(button(nextLabel,advance,'primary guide-next'));
   section.append(box,actions);

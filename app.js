@@ -26,7 +26,10 @@ if(!state.triggerCoachReady){
 }
 function save() {
   try { localStorage.setItem(key,JSON.stringify(state)); }
-  catch { $('status').textContent='浏览器无法写入本地保存。本页仍可训练，刷新可能丢失进度。'; }
+  catch {
+    document.body.dataset.statusAlert='true';
+    $('status').textContent='浏览器无法写入本地保存。本页仍可训练，刷新可能丢失进度。';
+  }
 }
 function el(tag, text, cls) {
   const node = document.createElement(tag);
@@ -96,17 +99,26 @@ $('file').onchange=async event=>{
         draft.checked=draft.checked.map(i=>q.points.indexOf(previous.points[i])).filter(i=>i>=0);
       }
     }
+    delete document.body.dataset.statusAlert;
     update({data});
-  } catch { $('status').textContent='导入失败。请选择随附的 ICCI 私有题库 JSON。'; }
+  } catch {
+    document.body.dataset.statusAlert='true';
+    $('status').textContent='导入失败。请选择随附的 ICCI 私有题库 JSON。';
+  }
   event.target.value='';
 };
-$('tabs').onclick=e=>{if(e.target.dataset.mode) update({mode:e.target.dataset.mode});};
+$('tabs').onclick=e=>{
+  if(!e.target.dataset.mode) return;
+  $('tabs').querySelector('details').open=false;
+  update({mode:e.target.dataset.mode});
+};
 function render(){
   currentTick=null;
   document.body.dataset.mode=state.mode;
+  document.body.dataset.hasBank=String(Boolean(state.data));
   const total=state.done.reduce((sum,i)=>sum+phases[i][1],0);
   $('progress').value=total; $('minutes').textContent=total+' / 360 分钟';
-  if(state.data){
+  if(state.data&&document.body.dataset.statusAlert!=='true'){
     const predictionCount=state.data.questions.filter(q=>/^[SA]\d$/.test(q.group)).length;
     const mockCount=state.data.questions.filter(q=>q.round===1||q.round===2).length;
     $('status').textContent=mockCount?
@@ -119,7 +131,7 @@ function render(){
     b.append(el('small',(state.done.includes(i)?'已完成 · ':'')+min+' 分钟'));
     return b;
   }));
-  for(const b of $('tabs').children) b.setAttribute('aria-pressed',String(b.dataset.mode===state.mode));
+  for(const b of $('tabs').querySelectorAll('button[data-mode]')) b.setAttribute('aria-pressed',String(b.dataset.mode===state.mode));
   const p=$('panel'); p.replaceChildren();
   if(!state.data){
     p.append(el('h2','导入题库开始训练'),el('p','点击右上角，选择随附的 ICCI 私有题库 JSON。导入后即可开始第一关。'));
