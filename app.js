@@ -9,9 +9,13 @@ const phases = [
   ['双科模考',60,'模考','按轮次和科目选题。617 压缩分论点；811 补用户旅程、预算和指标。', ['14','15']],
   ['A 级与验收',80,'变式','盲抽薄弱卡，再选一道 A 级押题或变式限时写作。最后回炉一个漏点。', []]
 ];
-const initial = {phase:0,mode:'write',done:[],reviews:{},attempts:{},timers:{},selection:{}};
+const initial = {phase:0,mode:'mission',done:[],reviews:{},attempts:{},timers:{},selection:{}};
 let state;
 try { state = {...initial,...JSON.parse(localStorage.getItem(key))}; } catch { state = {...initial}; }
+if(!state.missionReady){
+  state.missionReady=true;
+  state.mode='mission';
+}
 function save() {
   try { localStorage.setItem(key,JSON.stringify(state)); }
   catch { $('status').textContent='浏览器无法写入本地保存。本页仍可训练，刷新可能丢失进度。'; }
@@ -82,6 +86,7 @@ $('file').onchange=async event=>{
 };
 $('tabs').onclick=e=>{if(e.target.dataset.mode) update({mode:e.target.dataset.mode});};
 function render(){
+  currentTick=null;
   const total=state.done.reduce((sum,i)=>sum+phases[i][1],0);
   $('progress').value=total; $('minutes').textContent=total+' / 360 分钟';
   if(state.data){
@@ -92,7 +97,7 @@ function render(){
       `${state.data.cards.length} 张逻辑卡 · ${state.data.questions.length} 道训练题 · 仅在本机保存`;
   }
   $('route').replaceChildren(...phases.map(([name,min],i)=>{
-    const b=button(name,()=>update({phase:i,mode:'write'}));
+    const b=button(name,()=>update({phase:i,mode:'mission',retry:null}));
     b.setAttribute('aria-pressed',String(i===state.phase));
     b.append(el('small',(state.done.includes(i)?'已完成 · ':'')+min+' 分钟'));
     return b;
@@ -103,36 +108,84 @@ function render(){
     p.append(el('h2','导入题库开始训练'),el('p','点击右上角，选择随附的 ICCI 私有题库 JSON。导入后即可开始第一关。'));
     return;
   }
-  if(state.mode==='cards') renderCards(p);
+  if(state.mode==='mission') renderMission(p);
+  else if(state.mode==='cards') renderCards(p);
   else if(state.mode==='errors') renderErrors(p);
   else renderWrite(p);
+  tickMission();
 }
 function renderCards(p){
-  const ordered=[...state.data.cards].sort((a,b)=>{
-    const priority=c=>{
-      const review=state.reviews[c.id];
-      return review ? (review.due<=Date.now()?0:3) : (phases[state.phase][4].includes(c.id)?1:2);
-    };
-    return priority(a)-priority(b)||(state.reviews[a.id]?.due||0)-(state.reviews[b.id]?.due||0);
-  });
-  const c=ordered.find(x=>x.id===state.selection.card)||ordered[0];
-  const due=ordered.filter(x=>state.reviews[x.id]?.due<=Date.now()).length;
-  p.append(el('h2','主动提取'),el('p',due+' 张到期。由题干信号回想模型、三步机制和一个边界。'));
-  const select=el('select'); select.setAttribute('aria-label','选择逻辑卡');
-  ordered.forEach(x=>{const o=el('option','卡 '+x.id+' · '+x.prompt);o.value=x.id;select.append(o);});
-  select.value=c.id;select.onchange=()=>{state.selection.card=select.value;save();render();};
-  p.append(select,el('h3',c.prompt));
+  const {cards}=state.data;
+  function priority(card){
+    const review=state.reviews[card.id];
+    if(review?.due<=Date.now()) return 0;
+    if(!review) return phases[state.phase][4].includes(card.id)?1:2;
+    return review.grade==='pass'?4:3;
+  }
+  function draw(exclude){
+    const queue=cards.filter(card=>card.id!==exclude);
+    const best=Math.min(...queue.map(priority));
+    const eligible=queue.filter(card=>priority(card)===best);
+    return eligible[Math.floor(Math.random()*eligible.length)];
+  }
+  const c=cards.find(card=>card.id===state.selection.card)||draw();
+  state.selection.card=c.id;
+  const due=cards.filter(card=>state.reviews[card.id]?.due<=Date.now()).length;
+  const mastered=cards.filter(card=>state.reviews[card.id]?.streak>=2).length;
+  const choose=card=>{state.selection.card=card.id;save();render();};
+  const chooseById=el('details');
+  chooseById.append(el('summary','按编号选卡'),
+    labeledSelect('逻辑卡编号',cards.map(card=>[card.id,'卡 '+card.id]),c.id,
+      id=>choose(cards.find(card=>card.id===id))));
+  const message=el('p',state.selection.cardMessage,'recall-message');
+  message.hidden=!state.selection.cardMessage;
+  message.setAttribute('role','status');
+  p.append(el('h2','60 秒逻辑盲抽'),el('p',`${due} 张到期 · ${mastered}/${cards.length} 张通过两次间隔复述`),
+    message,row(button('盲抽下一张',()=>{delete state.selection.cardMessage;choose(draw(c.id));}),chooseById),
+    el('p','根据题干信号写出一条因果链，再补一句适用边界。','muted'),el('h3',c.prompt));
   const attempt=state.attempts['card'+c.id]??={};
-  field(p,'先写下你的记忆',attempt,'draft','三个关键词 → 一条机制链 → 一个边界');
-  const reveal=button('核对原模型',()=>{
-    const result=el('div',null,'feedback');
-    result.append(el('h3',c.name),el('p',c.answer,'reference'),sourceLink(c.source),
-      row(...[['断链 · 10 分钟',10],['勉强提取 · 35 分钟',35],['能独立展开 · 90 分钟',90]].map(([label,min])=>
-        button(label,()=>{state.reviews[c.id]={due:Date.now()+min*60000};delete state.selection.card;save();render();})
-      )));
-    reveal.replaceWith(result);
-  },'primary');
-  p.append(reveal);
+  const timerKey='card'+c.id;
+  if(!attempt.revealed){
+    const timer=countdown(timerKey,'开始 60 秒');
+    p.append(timer.controls);
+    const answer=field(p,'闭卷复述',attempt,'draft','写出因果链和边界。想不起来时，写下卡在哪一步。');
+    const reveal=button('交卡核对',()=>{
+      if(!answer.value.trim()) return;
+      attempt.revealed=true;
+      timer.freeze();
+      save();render();
+    },'primary');
+    const sync=()=>{reveal.disabled=!answer.value.trim();};
+    answer.addEventListener('input',sync);
+    sync();p.append(reveal);
+    return;
+  }
+  const result=el('div',null,'feedback');
+  const previous=state.reviews[c.id];
+  const spaced=previous?.due<=Date.now();
+  function grade(grade){
+    const now=Date.now();
+    const streak=grade==='pass'?(previous?.streak||0)+Number(spaced):0;
+    const delay=grade==='miss'?10:grade==='partial'?25:streak?70:35;
+    let due=now+delay*60000;
+    if(previous?.due>now) due=grade==='pass'?previous.due:Math.min(due,previous.due);
+    state.reviews[c.id]={grade,streak,due};
+    const outcome=streak>=2?'已通过两次间隔复述。':
+      spaced&&grade==='pass'?'已通过一次间隔复述。':'已记录本轮复述。';
+    state.selection.cardMessage=outcome+`约 ${Math.ceil((due-now)/60000)} 分钟后回提这张卡。`;
+    attempt.lastDraft=attempt.draft;
+    delete attempt.draft;
+    delete attempt.revealed;
+    delete state.timers[timerKey];
+    choose(draw(c.id));
+  }
+  result.append(el('p','你的复述','muted'),el('p',attempt.draft,'reference'),el('h3',c.name),
+    el('p',c.answer,'reference'),sourceLink(c.source),
+    el('p','请按揭晓前写下的内容自评。能独立写出链条和边界才算完整复述。'),
+    row(button('断链 · 10 分钟后练',()=>grade('miss')),
+      button('需要提示 · 25 分钟后练',()=>grade('partial')),
+      button('完整复述 · 安排回提',()=>grade('pass'),'primary')));
+  p.append(result);
 }
 function field(parent,label,obj,key,hint){
   const wrap=el('label',label,'field'), area=el('textarea');
@@ -173,7 +226,8 @@ function renderWrite(p){
     p.append(el('p','这项筛选下没有题目。请选择其他轮次或科目。'));
     return;
   }
-  const q=state.data.questions.find(q=>q.id===state.retry&&q.id===state.selection[phaseKey])||
+  const finale=state.phase===5&&state.data.questions.find(q=>q.id===state.finalQuestion);
+  const q=state.data.questions.find(q=>q.id===state.retry&&q.id===state.selection[phaseKey])||finale||
     pool.find(q=>q.id===state.selection[phaseKey])||pool[0]||state.data.questions[0];
   const attempt=state.attempts[q.id]??={};
   // A retry has its own draft, countdown and feedback gate.
@@ -185,31 +239,19 @@ function renderWrite(p){
     const o=el('option',x.subject+' · '+x.title);
     o.value=x.id;select.append(o);
   });
-  select.value=q.id;select.onchange=()=>{state.selection[phaseKey]=select.value;update({retry:null});};
+  select.value=q.id;select.onchange=()=>{state.selection[phaseKey]=select.value;update({retry:null,finalQuestion:null});};
   const category=q.round?'第 '+q.round+' 次模考':/^[SA]\d$/.test(q.group)?q.group+' · 终极押题':q.group;
   p.append(select,el('span',q.subject+' / '+category+(retry?' / 回炉':''),'tag'),el('h3',q.prompt));
-  const clock=el('span',null,'clock'), timerKey=q.id+(retry?'-retry':'');
-  const timer=state.timers[timerKey]??={ms:60000};
-  function left(){return timer.end?Math.max(0,timer.end-Date.now()):timer.ms;}
-  const toggle=button('开始',()=>{
-    if(timer.end){timer.ms=left();delete timer.end;}
-    else {if(!timer.ms)timer.ms=timer.duration||60000;timer.end=Date.now()+timer.ms;}
-    save();tick();
-  },'primary');
-  function tick(){
-    const sec=Math.ceil(left()/1000);
-    if(!sec&&timer.end){timer.ms=0;delete timer.end;save();}
-    clock.textContent=[Math.floor(sec/60),sec%60].map(n=>String(n).padStart(2,'0')).join(':');
-    toggle.textContent=timer.end?'暂停':sec?'开始 / 继续':'重新开始';
-  }
-  currentTick=tick;
-  const preset=(label,min)=>button(label,()=>{timer.duration=timer.ms=min*60000;delete timer.end;save();tick();});
-  p.append(row(clock,toggle,preset('60 秒框架',1),preset('15 分钟段落',15),preset('35 分钟论述',35)));
+  const timer=countdown(q.id+(retry?'-retry':''),'开始计时',
+    [['60 秒框架',1],['15 分钟段落',15],['35 分钟论述',35]]);
+  p.append(timer.controls);
   const textarea=field(p,'R1 · 闭卷作答',draft,'draft','先圈题眼，再写分论点、机制链和案例。');
+  textarea.readOnly=Boolean(draft.submitted);
   const feedback=button('交卷并核对采分点',()=>{
     if(!textarea.value.trim()){textarea.setCustomValidity('先写一句提纲再交卷');textarea.reportValidity();return;}
     draft.submitted=true;
-    if(timer.end){timer.ms=left();delete timer.end;}
+    draft.submittedAt=Date.now();
+    draft.timed=timer.freeze();
     save();render();
   },'primary');
   if(!draft.submitted) p.append(feedback);
@@ -224,7 +266,7 @@ function renderWrite(p){
       input.onchange=()=>{if(input.checked)checked.push(i);else checked.splice(checked.indexOf(i),1);if(checked.length<q.points.length)attempt.missed=true; save();refresh();};
       label.append(input,el('span',point));box.append(label);
     });
-    refresh();box.append(tally);
+    refresh();box.append(tally,outputCriteria(draft));
     const details=el('details');details.append(el('summary','展开机制、案例和参考论证'),el('p',q.answer,'reference'),sourceLink(q.source));box.append(details);
     field(box,'R2 · 改写最薄弱的一段',draft,'r2','我的判断是什么？用哪项事实支持？因果机制是什么？在哪个条件下会失效？');
     box.append(button(attempt.missed?'已在错题本 · 标为订正':'加入错题本',()=>{
@@ -237,14 +279,73 @@ function renderWrite(p){
   const next=rotated.find(x=>x.subject!==q.subject&&!state.attempts[x.id]?.submitted) ||
     rotated.find(x=>!state.attempts[x.id]?.submitted) || rotated.find(x=>x.subject!==q.subject) || rotated[0];
   p.append(row(
-    button('换题 / 交错练',()=>{state.selection[phaseKey]=next?.id; update({retry:null});}),
-    button(state.done.includes(state.phase)?'撤销本关完成':'标记本关完成',()=>{
-      const i=state.phase;
-      update({done:state.done.includes(i)?state.done.filter(x=>x!==i):[...state.done,i]});
-    })
+    button('换题 / 交错练',()=>{state.selection[phaseKey]=next?.id; update({retry:null,finalQuestion:null});}),
+    button('回到闯关',()=>update({mode:'mission'}))
   ));
-  tick();
 }
+
+function countdown(key,startLabel,presets=[]){
+  const clock=el('span',null,'clock');
+  clock.setAttribute('aria-label','剩余时间');
+  const timer=state.timers[key]??={ms:60000};
+  const left=()=>timer.end?Math.max(0,timer.end-Date.now()):timer.ms;
+  const freeze=()=>{
+    if(timer.end){timer.ms=left();delete timer.end;}
+    return Boolean(timer.started);
+  };
+  const toggle=button(startLabel,()=>{
+    if(timer.end) freeze();
+    else {
+      if(!timer.ms)timer.ms=timer.duration||60000;
+      timer.end=Date.now()+timer.ms;
+      timer.started=true;
+    }
+    save();tick();
+  },'primary');
+  function tick(){
+    const sec=Math.ceil(left()/1000);
+    if(!sec&&timer.end){freeze();save();}
+    clock.textContent=[Math.floor(sec/60),sec%60].map(n=>String(n).padStart(2,'0')).join(':');
+    const label=timer.end?'暂停':!sec?'重新开始':timer.started?'继续计时':startLabel;
+    if(toggle.textContent!==label) toggle.textContent=label;
+  }
+  const controls=row(clock,toggle,...presets.map(([label,min])=>button(label,()=>{
+    timer.duration=timer.ms=min*60000;
+    delete timer.end;
+    delete timer.started;
+    save();tick();
+  })));
+  currentTick=tick;
+  tick();
+  return {controls,freeze};
+}
+
+function outputCriteria(draft){
+  const section=el('section',null,'output-criteria');
+  const title=el('h3');
+  const checked=draft.criteria??=[];
+  const refresh=()=>{title.textContent='输出体检 · '+checked.length+'/4';};
+  refresh();
+  section.append(title,el('p','能在原答中指出对应句，再勾选。','muted'));
+  for(const [key,text] of [
+    ['task','紧扣题干。开头的一句话明确回答了问什么。'],
+    ['mechanism','讲清机制。写出中间步骤如何把原因变成结果。'],
+    ['evidence','案例有证据。用一项具体事实支撑其中一个推断。'],
+    ['judgement','写出自己的判断。说明取舍或何时不能这么推。']
+  ]){
+    const label=el('label',null,'check'), input=el('input');
+    input.type='checkbox';
+    input.checked=checked.includes(key);
+    input.onchange=()=>{
+      if(input.checked) checked.push(key);
+      else checked.splice(checked.indexOf(key),1);
+      refresh();save();
+    };
+    label.append(input,el('span',text));
+    section.append(label);
+  }
+  return section;
+}
+
 let currentTick;
-setInterval(()=>{if(state.mode==='write')currentTick?.();},250);
-render();
+setInterval(()=>{if(state.mode==='write'||state.mode==='cards')currentTick?.();},250);
