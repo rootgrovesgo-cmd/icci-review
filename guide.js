@@ -187,7 +187,7 @@ function renderGuide(panel){
       question.append(label);
     });
     fields.append(question);
-    field(fields,'先写题目真正要你解释的结果',attempt,'diagnosis','例如：作者贡献如何被识别和归因。').readOnly=revealed;
+    field(fields,'先写题目真正要你解释的结果',attempt,'diagnosis','按「'+drill.task+'」定位题目限定的对象和答题范围。').readOnly=revealed;
     valid=()=>Boolean(attempt.chosen&&attempt.diagnosis?.trim());
     if(revealed){
       coachText(feedback,attempt.chosen===id?'主链匹配':'再看题目真正要解释的对象',drill.diagnosis);
