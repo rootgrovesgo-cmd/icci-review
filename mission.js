@@ -1,253 +1,343 @@
 'use strict';
 
+const subjectPractice = [
+  [15, '617 · 解释机制', '先从题干圈出触发词，用一分钟写下主链和提纲，再用一个证据展开其中一环。', 'write', '617'],
+  [15, '811 · 换角度应用', '读同一母题的另一科题干，按这道题的要求重组提纲。写一段自己的判断，并说明适用条件。', 'write', '811']
+];
 const missions = [
-  ['热启动 · 人机共创', [
-    [4,'无笔记热身','写一句你对人机分工的判断，再列三个关键词。','warmup'],
-    [6,'连抽四条链','提取 05、12、13、01。每张都要能说出三步机制。','cards'],
-    [12,'S1 · 写出机制','60 秒搭架。挑一条分论点，写出人做什么、机器做什么，以及谁能否决。','write','617'],
-    [9,'换科 · 写组织变化','用 811 对照题重新组织论点，写角色、工作流和责任边界。','write','811'],
-    [4,'离屏休息','起身活动。回来时先盲提一条刚才卡住的链。','break']
+  ...['S1','S2','S3','S4'].map(group => [group + ' 押题', subjectPractice]),
+  ['617 与 811 模考', [
+    [35, '617 · 完整论述', '闭卷完成一道模考大题。先搭提纲，再写出分论点、机制和证据。', 'write', '617'],
+    [20, '811 · 提纲与段落', '换一轮模拟题。按题问列出提纲，再把最重要的一个判断写成一段。', 'write', '811'],
+    [20, '改写一处漏点', '对照本轮模考的采分点，选一处薄弱论证，把缺失的连接或证据补进去。', 'rewrite']
   ]],
-  ['证据侦探 · 遗产活化', [
-    [4,'捞回上一关','先盲抽到期卡，再用一句话重建 S1 的责任链。','cards'],
-    [6,'存真、释义、活化、共益','提取 04、02、06、10。试着给每条链找一个能被核查的证据。','cards'],
-    [12,'S2 · 给证据分层','写三条小标题和一段。分清史实、推断与演绎。','write','617'],
-    [9,'换科 · 加一个经营判断','写一段带授权、收益回流与评价指标的 811 答案。','write','811'],
-    [4,'离屏休息','回来时闭卷说出一个真实性边界。','break']
-  ]],
-  ['组织侦探 · 智能组织', [
-    [4,'复访薄弱链','先盲抽到期卡。提取不了就看反馈，稍后再测。','cards'],
-    [6,'把流程串起来','提取 08、11、13。说出哪一步需要人承担最终判断。','cards'],
-    [12,'S3 · 管理变化','用岗、知、环搭架。给单环与双环各配一个可观察变化。','write','617'],
-    [9,'换科 · 写价值闭环','写数据沉淀如何转成组织能力，再给出一个质量指标。','write','811'],
-    [4,'离屏休息','暂时放下资料，回来先说出上段的中间机制。','break']
-  ]],
-  ['跨境谈判 · 文化出海', [
-    [4,'从记忆里捞证据','先盲抽到期卡，说出一个案例能支持的机制和范围。','cards'],
-    [6,'曝光、理解与留值','提取 09、07、03。解释什么情况下触达会增加，但理解没有增加。','cards'],
-    [12,'S4 · 拆开三种结果','写清可见性、理解与长期价值。给每项风险匹配措施。','write','617'],
-    [9,'换科 · 谈一次底线','假设合作方想删掉文化身份来换曝光。写你的取舍与指标。','write','811'],
-    [4,'离屏休息','回来后从 09、07、03 随机复述一条。','break']
-  ]],
-  ['换卷赛 · 双科模考', [
-    [10,'补齐 15 条逻辑','提取 14、15，再抽未测或到期卡。','cards'],
-    [20,'617 · 换轮次作答','抽一道模考题。闭卷写按题问组织的提纲和一段机制。','write','617'],
-    [20,'811 · 策划压力测','选一道策划题，写需求、执行、预算假设和可观察指标。','write','811'],
-    [5,'回炉一处漏点','回看采分点，换一个证据或例子重写。','errors'],
-    [5,'离屏休息','留出时间给最后的限时答题。','break']
-  ]],
-  ['封关 · 陌生题输出', [
-    [8,'盲抽三条','优先抽到期卡。写链条、应用场景和边界。','cards'],
-    [35,'封关题 · 一篇完整输出','抽一道未交卷的模考大题或变式。闭卷写成完整答案，再核对采分点。','final'],
-    [20,'换另一科 · 压缩输出','换科再抽。写提纲与两段，保留自己的判断，并给它一个适用边界。','opposite'],
-    [7,'最后复盘','回炉一处错误。写下明天闭卷重测的第一条链。','errors']
+  ['闭卷验收', [
+    [25, '乱序复述 15 条链', '每次只看题眼。从记忆里写出三个节点，再解释一个连接。', 'recall'],
+    [10, '617 · 换题选链', '用一分钟圈题眼、选主链、列提纲，再写一段有机制、证据和适用边界的回答。', 'write', '617'],
+    [10, '811 · 换题选链', '换科再试一次。指出哪一个题眼改变了选链或论证角度，用一段话证明你的判断。', 'write', '811']
   ]]
 ];
 
 function missionData(){
-  state.mission ??= {tasks:{},selected:{},running:null};
-  return state.mission;
+  return state.coursePractice ??= {tasks:{},selected:{},running:null,exercise:null};
 }
-
 function missionTask(phase,index){
-  const [,tasks]=missions[phase];
-  const key=phase+':'+index;
-  return missionData().tasks[key]??={remaining:tasks[index][0]*60000,done:false};
+  const id=phase+':'+index;
+  return missionData().tasks[id] ??= {remaining:missions[phase][1][index][0]*60000};
 }
-
-function currentMission(){
-  const selected=missionData().selected[state.phase]??0;
-  return [selected,missions[state.phase][1][selected]];
+function missionPhaseDone(phase){
+  return missions[phase][1].every((_,i)=>missionData().tasks[phase+':'+i]?.done);
 }
-
-function remainingMission(task){
-  return task.end?Math.max(0,task.end-Date.now()):task.remaining;
+function currentMissionIndex(){
+  const list=missions[state.phase][1];
+  const selected=missionData().selected[state.phase];
+  if(list[selected]) return selected;
+  const next=list.findIndex((_,i)=>!missionData().tasks[state.phase+':'+i]?.done);
+  return Math.max(0,next);
 }
-
+function remainingMission(record){
+  return record.end?Math.max(0,record.end-Date.now()):record.remaining;
+}
 function pauseMission(){
   const data=missionData();
   if(!data.running) return;
-  const task=data.tasks[data.running];
-  task.remaining=remainingMission(task);
-  delete task.end;
+  const record=data.tasks[data.running];
+  record.remaining=remainingMission(record);
+  delete record.end;
   data.running=null;
   save();
 }
-
 function runMission(phase,index){
-  const id=phase+':'+index;
-  if(missionData().running===id) return;
+  const data=missionData(), id=phase+':'+index;
+  if(data.running===id) return;
   pauseMission();
-  const task=missionTask(phase,index);
-  if(!task.remaining||task.done) return;
-  task.end=Date.now()+task.remaining;
-  missionData().running=id;
+  const record=missionTask(phase,index);
+  if(record.done||record.remaining<=0) return;
+  record.started=true;
+  record.end=Date.now()+record.remaining;
+  data.running=id;
   save();
 }
-
 function timeText(ms){
   const seconds=Math.ceil(ms/1000);
   return [Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':');
 }
-
 function tickMission(){
   if(!state.data) return;
   const data=missionData();
-  const running=data.running?data.tasks[data.running]:null;
-  if(running&&remainingMission(running)===0){
-    pauseMission();
-  }
+  if(data.running&&remainingMission(data.tasks[data.running])===0) pauseMission();
   const banner=$('mission-live');
-  if(!banner) return;
-  banner.hidden=!data.running;
-  if(data.running){
-    const [phase,index]=data.running.split(':').map(Number);
-    $('mission-live-name').textContent=missions[phase][1][index][1];
-    $('mission-live-time').textContent=timeText(remainingMission(running));
-  }
-  const time=$('mission-time');
-  if(time){
-    const [index]=currentMission();
-    const task=missionTask(state.phase,index);
-    const remaining=remainingMission(task);
-    time.textContent=timeText(remaining);
-    const button=$('mission-toggle');
-    button.textContent=task.done?'已完成':task.end?'暂停':!remaining?'时间到': '开始 / 继续';
-    button.disabled=task.done||remaining===0;
-  }
+  if(banner) banner.hidden=true;
+  const time=$('mission-time'), toggle=$('mission-toggle');
+  if(!time||!toggle||!data.exercise) return;
+  const record=data.tasks[data.exercise];
+  const remaining=remainingMission(record);
+  time.textContent=timeText(remaining);
+  toggle.textContent=record.done?'已完成':record.end?'暂停':remaining>0?'继续计时':'时间到，可继续作答';
+  toggle.disabled=Boolean(record.done||!remaining);
 }
-
-function missionRoundQuestion(subject){
-  const candidates=state.data.questions.filter(q=>q.subject===subject&&q.round);
-  const requested=state.selection.mockRound;
-  const selected=candidates.filter(q=>Number(requested)===q.round);
-  const pool=selected.length?selected:candidates;
-  return pool.find(q=>subject==='811'?q.score===60:q.score===40||q.score===45)||pool[0];
-}
-
-function drawFinalQuestion(subject){
-  const questions=state.data.questions.filter(q=>!subject||q.subject===subject);
-  const eligible=questions.filter(q=>(q.round&&q.score>=40)||/^A\d$/.test(q.group)||(q.group==='变式'&&q.points.length>=4));
-  const pool=eligible.length?eligible:questions;
-  const unseen=pool.filter(q=>!state.attempts[q.id]?.draft?.trim()&&!state.attempts[q.id]?.submitted&&q.id!==state.finalQuestion&&q.id!==state.firstFinalQuestion);
-  const different=pool.filter(q=>q.id!==state.finalQuestion&&q.id!==state.firstFinalQuestion);
-  const choices=unseen.length?unseen:different.length?different:pool;
-  return choices[Math.floor(Math.random()*choices.length)];
-}
-
-function openMissionExercise(index){
-  const [minutes,, ,type,subject]=missions[state.phase][1][index];
-  if(type==='break'){
-    runMission(state.phase,index);
+function missionClock(){
+  const [phase,index]=missionData().exercise.split(':').map(Number);
+  const record=missionTask(phase,index);
+  const time=el('strong',timeText(remainingMission(record)),'clock');
+  time.id='mission-time';
+  time.setAttribute('aria-label','本项练习剩余时间');
+  const toggle=button('暂停',()=>{
+    if(record.end) pauseMission();
+    else runMission(phase,index);
     tickMission();
+  });
+  toggle.id='mission-toggle';
+  const controls=row(time,toggle);
+  controls.classList.add('mission-clock');
+  return {controls,freeze:()=>{
+    if(missionData().running===phase+':'+index) pauseMission();
+    return Boolean(record.started);
+  }};
+}
+function leaveMissionExercise(){
+  if(!state.coursePractice) return;
+  pauseMission();
+  missionData().exercise=null;
+  save();
+}
+function openMissionPhase(phase){
+  leaveMissionExercise();
+  update({phase,mode:'mission',retry:null});
+}
+function phaseTitle(phase){
+  if(phase>=4) return missions[phase][0];
+  const group=phases[phase][2];
+  const sample=state.data.questions.find(q=>q.group===group&&q.subject==='617');
+  return sample?group+' · '+sample.title:missions[phase][0];
+}
+function questionPool(phase,subject){
+  const subjectQuestions=state.data.questions.filter(q=>q.subject===subject);
+  if(phase<4) return subjectQuestions.filter(q=>q.group===phases[phase][2]);
+  if(phase===4){
+    const mocks=subjectQuestions.filter(q=>q.round);
+    const long=mocks.filter(q=>q.score>=40);
+    return long.length?long:mocks;
+  }
+  const transfer=subjectQuestions.filter(q=>q.group==='变式'||/^A\d+$/.test(q.group)||q.round&&q.score>=40);
+  return transfer.length?transfer:subjectQuestions;
+}
+function priorAttempt(q){
+  const old=state.attempts[q.id];
+  return Boolean(old?.submitted||old?.draft?.trim()||Object.values(missionData().tasks).some(t=>t.question===q.id));
+}
+function chooseMissionQuestion(phase,index){
+  const subject=missions[phase][1][index][4];
+  let pool=questionPool(phase,subject);
+  if(!pool.length) return null;
+  const fresh=pool.filter(q=>!priorAttempt(q));
+  if(fresh.length) pool=fresh;
+  if(phase===4){
+    const other=missionData().tasks['4:'+(index===0?1:0)];
+    const previous=state.data.questions.find(q=>q.id===other?.question);
+    const opposite=pool.filter(q=>q.round!==previous?.round);
+    if(opposite.length) pool=opposite;
+  }
+  return pool[Math.floor(Math.random()*pool.length)];
+}
+function writingDraft(record,q){
+  if(record.independent) return record.response??={};
+  return state.attempts[q.id]??={};
+}
+function missionWritingContext(){
+  const id=missionData().exercise;
+  if(!id||state.mode!=='write'||state.retry) return null;
+  const [phase,index]=id.split(':').map(Number);
+  if(phase!==state.phase) return null;
+  const [minutes,title,description,type]=missions[phase][1][index];
+  const record=missionTask(phase,index);
+  const q=state.data.questions.find(item=>item.id===record.question);
+  if(type!=='write'||!q) return null;
+  return {q,minutes,title,description,draft:writingDraft(record,q),repeated:record.repeated};
+}
+function onMissionSubmitted(){
+  const context=missionWritingContext();
+  if(context?.draft.submitted){
+    missionData().tasks[missionData().exercise].done=true;
+    save();
+  }
+}
+function finishMissionWriting(){
+  const id=missionData().exercise;
+  if(!id) return;
+  const [phase,index]=id.split(':').map(Number);
+  leaveMissionExercise();
+  const tasks=missions[phase][1];
+  const next=tasks.findIndex((_,i)=>!missionTask(phase,i).done);
+  missionData().selected[phase]=next===-1?index:next;
+  update({phase,mode:'mission',retry:null});
+}
+function startMissionExercise(index){
+  const phase=state.phase;
+  leaveMissionExercise();
+  const data=missionData(), id=phase+':'+index;
+  const record=missionTask(phase,index);
+  const [, , ,type]=missions[phase][1][index];
+  data.selected[phase]=index;
+  if(type==='write'&&!record.question){
+    const q=chooseMissionQuestion(phase,index);
+    if(!q) return;
+    record.repeated=priorAttempt(q);
+    record.independent=record.repeated;
+    record.question=q.id;
+  }
+  data.exercise=id;
+  runMission(phase,index);
+  update({mode:type==='write'?'write':'mission',retry:null});
+}
+function recallPassCount(record){
+  return Object.values(record.responses||{}).filter(item=>item.pass===true).length;
+}
+function renderExitRecall(panel,record){
+  if(!record.order){
+    record.order=shuffled(state.data.cards.map(c=>c.id));
+    record.responses={};
+    save();
+  }
+  const id=record.order.find(id=>record.responses[id]?.pass===undefined);
+  if(!id){
+    const score=recallPassCount(record), total=record.order.length;
+    panel.append(el('h2','已核对 '+total+' 条链'),el('p','按你的逐条自评，'+score+' 条能独立复述三个节点并解释一个连接。'));
+    const missed=record.order.filter(id=>!record.responses[id].pass);
+    if(missed.length){
+      const names=missed.map(id=>modelTitle(state.data.cards.find(c=>c.id===id)));
+      panel.append(el('p','待补练：'+names.join('、')+'。'));
+    }
+    panel.append(button('继续本阶段',finishMissionWriting,'primary'));
+    if(missed.length) panel.append(button('只复测刚才卡住的 '+missed.length+' 条',()=>{
+      for(const id of missed){
+        const entry=record.responses[id];
+        (entry.history??=[]).push(entry.draft);
+        delete entry.pass;
+        delete entry.revealed;
+        delete entry.draft;
+      }
+      record.done=false;
+      update({});
+    }));
     return;
   }
-  runMission(state.phase,index);
-  if(type==='cards'||type==='errors'){
-    if(type==='cards') delete state.selection.card;
-    update({mode:type,retry:null});
+  const card=state.data.cards.find(c=>c.id===id);
+  const response=record.responses[id]??={};
+  const pos=record.order.filter(id=>record.responses[id]?.pass!==undefined).length+1;
+  panel.append(el('p','闭卷验收 · '+pos+' / '+record.order.length,'eyebrow'),
+    el('h2','看到这个题眼，应该调用哪条链？'),el('p',card.prompt),missionClock().controls);
+  if(!response.revealed){
+    const input=field(panel,'写下三节点与一个连接',response,'draft','选哪条链？三个节点是什么？其中两步为什么相连？');
+    panel.append(button('核对这一条',()=>{
+      if(!input.value.trim()){input.setCustomValidity('先写下能想起的部分。');input.reportValidity();return;}
+      response.revealed=true;
+      update({});
+    },'primary'));
+  }else{
+    const block=el('div',null,'feedback');
+    block.append(el('h3',modelTitle(card)),el('p',card.notion?.chain||card.answer),
+      el('p',card.lesson?.steps?.map(s=>s.explain).join(' ')||card.notion?.memory||''),
+      el('p','你的复述'),el('p',response.draft,'reference'));
+    const rate=pass=>{
+      response.pass=pass;
+      if(record.order.every(id=>record.responses[id]?.pass!==undefined)){
+        pauseMission();
+        record.done=true;
+      }
+      update({});
+    };
+    block.append(el('p','你是否独立写出三个节点，并讲清了一个连接？'),
+      row(button('有遗漏',()=>rate(false)),button('我能讲清',()=>rate(true),'primary')));
+    panel.append(block);
+  }
+}
+function submittedMocks(){
+  return [0,1].flatMap(i=>{
+    const record=missionTask(4,i);
+    const q=state.data.questions.find(q=>q.id===record.question);
+    if(!q) return [];
+    const draft=writingDraft(record,q);
+    return draft.submitted?[{q,draft}]:[];
+  });
+}
+function renderMockRewrite(panel,record){
+  const sources=submittedMocks();
+  const source=sources.find(s=>s.q.id===record.source)||sources[0];
+  if(!source){
+    panel.append(el('h2','先完成一道模考题'),button('开始 617 模考',()=>startMissionExercise(0),'primary'));
     return;
   }
-  const [, ,group]=phases[state.phase];
-  const phaseKey='phase'+state.phase;
-  if(type==='final'||type==='opposite'){
-    const prior=state.data.questions.find(q=>q.id===state.firstFinalQuestion);
-    const record=missionTask(state.phase,index);
-    const q=state.data.questions.find(question=>question.id===record.question)||
-      drawFinalQuestion(type==='opposite'&&prior?(prior.subject==='617'?'811':'617'):null);
-    if(q){
-      const firstVisit=!record.question;
-      record.question=q.id;
-      state.finalQuestion=q.id;
-      if(type==='final') state.firstFinalQuestion=q.id;
-      if(firstVisit) state.timers[q.id]={ms:minutes*60000,duration:minutes*60000,end:record.end,started:true};
-    }
-  } else if(subject) {
-    const q=group==='模考'?missionRoundQuestion(subject):state.data.questions.find(q=>q.group===group&&q.subject===subject);
-    if(q){
-      if(group==='模考') state.selection.mockSubject=subject;
-      state.selection[phaseKey]=q.id;
-    }
+  const {q,draft}=source;
+  panel.append(el('h2','对照采分点改写一段'),missionClock().controls);
+  if(sources.length>1){
+    panel.append(labeledSelect('选择本轮模考答卷',sources.map(s=>[s.q.id,s.q.subject+' · '+s.q.title]),q.id,id=>{
+      record.source=id;update({});
+    }));
   }
-  update({mode:'write',retry:null});
+  panel.append(el('h3',q.prompt),el('p',draft.draft,'reference'));
+  const points=el('ul');
+  q.points.forEach(point=>points.append(el('li',point)));
+  const details=el('details');
+  details.append(el('summary','查看采分点'),points);
+  panel.append(details);
+  const input=field(panel,'补全一个机制、证据或边界',draft,'r2','原来的论证漏了哪一步？写出改后的一段。');
+  panel.append(button('保存改写并继续',()=>{
+    if(!input.value.trim()){input.setCustomValidity('先写下改后的一段。');input.reportValidity();return;}
+    record.source=q.id;
+    record.done=true;
+    finishMissionWriting();
+  },'primary'));
 }
 
 function renderMission(container){
+  const phase=state.phase, index=currentMissionIndex();
+  const [,tasks]=missions[phase], [minutes,title,description,type,subject]=tasks[index];
+  const data=missionData(), record=missionTask(phase,index);
   const panel=el('section');
   panel.id='mission';
   container.append(panel);
-  const data=missionData();
-  const [title,tasks]=missions[state.phase];
-  const [index,task]=currentMission();
-  const [minutes,name,description,type]=task;
-  const record=missionTask(state.phase,index);
-  const attempted=state.data.cards.filter(c=>state.reviews[c.id]?.grade).length;
-  const recalled=state.data.cards.filter(c=>state.reviews[c.id]?.streak>=2).length;
-  const submitted=state.data.questions.filter(q=>state.attempts[q.id]?.submitted).length;
-  const rewritten=state.data.questions.filter(q=>state.attempts[q.id]?.r2?.trim()||state.attempts[q.id]?.retry?.r2?.trim()).length;
-  const metrics=el('div',null,'mission-metrics');
-  for(const [value,label] of [[attempted+' / 15','已盲提'],[recalled+' / 15','通过间隔复测'],[submitted,'闭卷交卷'],[rewritten,'段落改写']]){
-    const metric=el('div',null,'mission-metric');
-    metric.append(el('strong',String(value)),el('span',label));
-    metrics.append(metric);
+  if(data.exercise===phase+':'+index&&type!=='write'){
+    if(type==='recall') renderExitRecall(panel,record);
+    if(type==='rewrite') renderMockRewrite(panel,record);
+    return;
   }
-  panel.append(el('h2',title),metrics);
+  panel.append(el('p',phase<4?'120–240 分钟 · 第 '+(phase+1)+' / 4 组':phase===4?'240–315 分钟':'315–360 分钟','eyebrow'),el('h2',phaseTitle(phase)));
+  const finished=missionPhaseDone(phase);
+  if(finished){
+    panel.append(el('p',phase===5?'15 条链已全部核对，自评可完整复述 '+recallPassCount(missionTask(5,0))+' 条。617、811 各有一份闭卷作答记录。':'本组的 '+tasks.length+' 项练习均已完成。'));
+    if(phase<5) panel.append(button(phase<3?'继续下一组押题':phase===3?'进入双科模考':'进入闭卷验收',()=>openMissionPhase(phase+1),'primary'));
+  } else{
+    const box=el('div',null,'mission-focus');
+    box.append(el('p','第 '+(index+1)+' / '+tasks.length+' 项 · '+minutes+' 分钟','muted'),el('h3',title),el('p',description));
+    if(type==='write'&&!questionPool(phase,subject).length){
+      box.append(el('p','当前题库缺少这一项需要的 '+subject+' 题目。可从清单继续其他练习。'));
+    }else if(type==='rewrite'&&!submittedMocks().length){
+      box.append(button('先完成 617 模考',()=>startMissionExercise(0),'primary'));
+    }else{
+      box.append(button(record.done?'查看已完成练习':record.started?'继续这项练习':'开始'+(type==='write'?'闭卷作答':type==='recall'?'乱序复述':'改写'),()=>startMissionExercise(index),'primary'));
+    }
+    panel.append(box);
+  }
+  const details=el('details');
+  details.append(el('summary',finished?'查看本组练习记录':'查看本组练习'));
   const list=el('div',null,'mission-list');
-  tasks.forEach(([mins,label],i)=>{
-    const checked=Boolean(data.tasks[state.phase+':'+i]?.done);
-    const item=button((checked?'✓  ':'')+label,()=>{
-      data.selected[state.phase]=i;
-      update({});
-    },'mission-task');
-    item.dataset.taskIndex=i;
-    item.setAttribute('aria-pressed',String(i===index));
+  tasks.forEach(([mins,label,,,sub],i)=>{
+    const task=missionTask(phase,i);
+    const item=button((task.done?'已完成 · ':'')+label,()=>startMissionExercise(i),'mission-task');
+    if(sub&&!questionPool(phase,sub).length) item.disabled=true;
+    if(tasks[i][3]==='rewrite'&&!submittedMocks().length) item.disabled=true;
     item.append(el('small',mins+' 分钟'));
     list.append(item);
   });
-  panel.append(list);
-  const cue=el('div',null,'mission-focus');
-  const clock=el('strong',timeText(remainingMission(record)),'clock');
-  clock.id='mission-time';
-  const toggle=button('开始 / 继续',()=>{
-    if(record.end) pauseMission();
-    else runMission(state.phase,index);
-    tickMission();
-  },'mission-timer');
-  toggle.id='mission-toggle';
-  const exercise=button(type==='break'?'开始休息':type==='final'||type==='opposite'?'抽题开练':'去练',()=>openMissionExercise(index),'primary');
-  const complete=button(record.done?'撤销任务完成':'标记任务完成',()=>{
-    if(record.end) pauseMission();
-    record.done=!record.done;
-    const phase=state.phase;
-    if(tasks.every((_,i)=>data.tasks[phase+':'+i]?.done)){
-      if(!state.done.includes(phase)) state.done.push(phase);
-    } else {
-      state.done=state.done.filter(i=>i!==phase);
-    }
-    if(record.done&&index+1<tasks.length) data.selected[phase]=index+1;
-    update({});
-  },'mission-complete');
-  cue.append(el('h3',name+' · '+minutes+' 分钟'),el('p',description));
-  if(type==='warmup'){
-    field(cue,'热身便笺',record,'note','我认为人要保留……因为……');
-    cue.append(row(clock,toggle,complete));
-  } else {
-    cue.append(row(clock,toggle,exercise,complete));
+  details.append(list);panel.append(details);
+  if(phase<4){
+    const switcher=el('details');
+    switcher.append(el('summary','切换 S 级母题'));
+    for(let i=0;i<4;i++) switcher.append(button(phaseTitle(i),()=>openMissionPhase(i)));
+    panel.append(switcher);
   }
-  panel.append(cue);
-  if(state.phase===5){
-    const rubric=el('details');
-    rubric.append(el('summary','封关验收标准'),el('p','核对题问是否逐项回应、核心机制是否写完整、案例是否撑得住判断、有没有明确的适用边界。再把最薄弱的一段改写一次。'));
-    panel.append(rubric);
-  }
-  tickMission();
 }
 
-$('mission-live-back').onclick=()=>{
-  const running=missionData().running;
-  const [phase,index]=running?running.split(':').map(Number):[state.phase,currentMission()[0]];
-  missionData().selected[phase]=index;
-  update({phase,mode:'mission'});
-};
 setInterval(tickMission,500);
 render();

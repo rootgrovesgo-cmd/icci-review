@@ -2,38 +2,28 @@
 const $ = id => document.getElementById(id);
 const key = 'icci-studyformer-v1';
 const phases = [
-  ['人机共创',35,'S1','先回提 05 / 12 / 13，再写一段解释人如何保留审美判断。', ['05','12','13','01']],
-  ['遗产活化',35,'S2','先回提 S1，再练 04 / 02 / 06。把史实、推断与创作分层。', ['04','02','06','10']],
-  ['智能组织',35,'S3','回提前两关，写清岗位、知识与反馈如何连到价值。', ['08','11','13']],
-  ['文化出海',35,'S4','练 09 / 07 / 03，再给每项传播风险匹配一项措施。', ['09','07','03']],
-  ['双科模考',60,'模考','按轮次和科目选题。617 压缩分论点；811 补用户旅程、预算和指标。', ['14','15']],
-  ['A 级与验收',70,'变式','盲抽薄弱卡，再选一道 A 级押题或变式限时写作。最后回炉一个漏点。', []]
+  ['S1 押题',30,'S1','先写 617 的机制段，再换 811 题干组织提纲。', ['05','12','13','01']],
+  ['S2 押题',30,'S2','先写 617 的机制段，再换 811 题干组织提纲。', ['04','02','06','10']],
+  ['S3 押题',30,'S3','先写 617 的机制段，再换 811 题干组织提纲。', ['08','11','13']],
+  ['S4 押题',30,'S4','先写 617 的机制段，再换 811 题干组织提纲。', ['09','07','03']],
+  ['双科模考',75,'模考','从两轮模考选题。617 写完整论述，811 写方案提纲和关键段。', ['14','15']],
+  ['闭卷验收',45,'变式','随机复述 15 条链，再换题各练一次 617 和 811。', []]
 ];
-const initial = {phase:0,mode:'mission',done:[],reviews:{},attempts:{},timers:{},selection:{}};
+const initial = {phase:0,mode:'learn',done:[],reviews:{},attempts:{},timers:{},selection:{}};
 let state;
 try { state = {...initial,...JSON.parse(localStorage.getItem(key))}; } catch { state = {...initial}; }
-if(!state.missionReady){
-  state.missionReady=true;
-  state.mode='mission';
-}
-if(!state.guideReady){
-  state.guideReady=true;
-  state.mode='guide';
-}
-if(!state.triggerCoachReady){
-  state.triggerCoachReady=true;
-  state.mode='guide';
-}
 if(!state.learnFirstReady){
   state.learnFirstReady=true;
   state.mode='learn';
 }
+
+function showNotice(message){
+  $('notice').textContent=message;
+  $('notice').hidden=!message;
+}
 function save() {
   try { localStorage.setItem(key,JSON.stringify(state)); }
-  catch {
-    document.body.dataset.statusAlert='true';
-    $('status').textContent='浏览器无法写入本地保存。本页仍可训练，刷新可能丢失进度。';
-  }
+  catch { showNotice('浏览器无法保存。这一页仍可训练，刷新前请先复制你写下的答案。'); }
 }
 function el(tag, text, cls) {
   const node = document.createElement(tag);
@@ -82,8 +72,9 @@ function dataValid(d) {
   };
   const lessonValid = c => {
     if(c.lesson===undefined) return true;
-    const {definition,scene,steps,recall}=c.lesson||{};
-    return str(definition)&&str(scene)&&Array.isArray(steps)&&steps.length===3&&
+    const {definition,scene,steps,recall,spoken}=c.lesson||{};
+    return (spoken===undefined||Array.isArray(spoken)&&spoken.length===3&&spoken.every(str))&&
+      str(definition)&&str(scene)&&Array.isArray(steps)&&steps.length===3&&
       steps.every(s=>s&&str(s.label)&&str(s.explain))&&Array.isArray(recall)&&recall.length===3&&
       recall.every(r=>r&&str(r.prompt)&&str(r.key));
   };
@@ -110,48 +101,124 @@ $('file').onchange=async event=>{
         draft.checked=draft.checked.map(i=>q.points.indexOf(previous.points[i])).filter(i=>i>=0);
       }
     }
-    delete document.body.dataset.statusAlert;
+    showNotice('');
     update({data});
   } catch {
-    document.body.dataset.statusAlert='true';
-    $('status').textContent='导入失败。请选择随附的 ICCI 私有题库 JSON。';
+    showNotice('这份文件无法导入。请选择随附的「ICCI-私有题库.json」。');
   }
   event.target.value='';
 };
-$('tabs').onclick=e=>{
-  if(!e.target.dataset.mode) return;
-  $('tabs').querySelector('details').open=false;
-  update({mode:e.target.dataset.mode});
+const planStages = [
+  ['0:00–1:00','学会 15 条原链','每条约 4 分钟。用一个场景理解三个词，然后合上复述。'],
+  ['1:00–2:00','打乱顺序再说一次','从题眼想起整条链，优先重练断过的地方。'],
+  ['2:00–4:00','用链回答 S 级押题','四个主题各 30 分钟，分别用 617 和 811 的问法练输出。'],
+  ['4:00–5:15','双科模考','限时写一道 617 论述和一道 811 方案，再对照采分点。'],
+  ['5:15–6:00','闭卷验收','打乱抽完 15 条链，再用两道题检查能否独立选链、展开。']
+];
+// Keep the overall stopwatch separate from timed writing exercises.
+const sessionClockKey='icci-studyformer-session-clock';
+function readSessionClock(){
+  try{return JSON.parse(localStorage.getItem(sessionClockKey))||{elapsed:0};}
+  catch{return {elapsed:0};}
+}
+let sessionClock=readSessionClock();
+function sessionElapsed(){
+  return sessionClock.elapsed+(sessionClock.started?Math.max(0,Date.now()-sessionClock.started):0);
+}
+function showSessionClock(){
+  const seconds=Math.floor(sessionElapsed()/1000);
+  const pad=n=>String(n).padStart(2,'0');
+  $('session-time').textContent=Math.floor(seconds/3600)+':'+pad(Math.floor(seconds/60)%60)+':'+pad(seconds%60);
+  $('session-toggle').textContent=sessionClock.started?'暂停总计时':seconds?'继续总计时':'开始总计时';
+}
+$('session-toggle').onclick=()=>{
+  if(sessionClock.started) sessionClock={elapsed:sessionElapsed()};
+  else sessionClock.started=Date.now();
+  try{localStorage.setItem(sessionClockKey,JSON.stringify(sessionClock));}
+  catch{showNotice('浏览器无法保存总计时。');}
+  showSessionClock();
 };
+window.addEventListener('storage',e=>{
+  if(e.key===sessionClockKey){sessionClock=readSessionClock();showSessionClock();}
+});
+setInterval(()=>{if(!$('plan-drawer').hidden) showSessionClock();},1000);
+function togglePlan(show,focus=false){
+  $('plan-drawer').hidden=!show;
+  document.querySelector('.study-desk').hidden=show;
+  $('plan-toggle').setAttribute('aria-expanded',String(show));
+  $('plan-toggle').textContent=show?'收起安排':'学习安排';
+  if(show){
+    showSessionClock();
+    $('plan-drawer').scrollIntoView({block:'start'});
+    if(focus) $('route').querySelector('button')?.focus({preventScroll:true});
+  }else if(focus) $('plan-toggle').focus();
+}
+function openPlanStage(index){
+  togglePlan(false);
+  leaveMissionExercise();
+  if(index<2) startLearningPhase(index===0?'first':'review');
+  else {
+    const next=[0,1,2,3].find(i=>!missionPhaseDone(i));
+    openMissionPhase(index===2?(next??0):index===3?4:5);
+  }
+  window.scrollTo(0,0);
+}
+$('plan-toggle').onclick=()=>togglePlan($('plan-drawer').hidden,true);
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&!$('plan-drawer').hidden) togglePlan(false,true);
+});
+$('replace-bank').onclick=()=>$('file').click();
+$('tabs').onclick=event=>{
+  const mode=event.target.closest('button[data-mode]')?.dataset.mode;
+  if(!mode) return;
+  togglePlan(false);
+  leaveMissionExercise();
+  update({mode,retry:null,finalQuestion:null});
+  window.scrollTo(0,0);
+};
+function renderPlan(){
+  const cards=state.data.cards, qs=state.data.questions;
+  const progress=learningProgress(cards);
+  const submitted=qs.filter(q=>state.attempts[q.id]?.submitted).length;
+  $('plan-progress').textContent=`首次独立复述 ${progress.recalled}/${cards.length} 条 · 通过间隔复测 ${progress.familiar}/${cards.length} 条 · 已交卷 ${submitted} 道`;
+  const completed=[progress.attempted===cards.length,progress.familiar===cards.length,
+    [0,1,2,3].every(missionPhaseDone),missionPhaseDone(4),missionPhaseDone(5)];
+  const current=state.mode==='learn'?(state.learning?.phase==='review'?1:0):
+    state.mode==='mission'||missionWritingContext()?(state.phase<4?2:state.phase===4?3:4):-1;
+  const stops=planStages.map(([time,name,description],i)=>{
+    const stop=button(null,()=>openPlanStage(i),'route-stop');
+    const text=el('span',null,'route-name');
+    text.append(el('strong',name),el('small',description));
+    if(i===current) stop.setAttribute('aria-current','step');
+    stop.append(el('span',time,'route-time'),text);
+    if(completed[i]) stop.append(el('span','已练完','route-done'));
+    return stop;
+  });
+  $('route').replaceChildren(...stops);
+  for(const b of $('tabs').querySelectorAll('button[data-mode]')) b.setAttribute('aria-pressed',String(b.dataset.mode===state.mode));
+  const mocks=qs.filter(q=>q.round===1||q.round===2).length;
+  const predictions=qs.filter(q=>/^[SA]\d$/.test(q.group)).length;
+  $('status').textContent=`${cards.length} 条原链 · ${predictions} 道押题 · ${mocks} 道模考题 · 仅在本机保存`;
+}
 function render(){
   currentTick=null;
+  const bank=Boolean(state.data);
   document.body.dataset.mode=state.mode;
-  document.body.dataset.hasBank=String(Boolean(state.data));
-  const learned=Boolean(state.data&&learningProgress(state.data.cards).recalled===state.data.cards.length);
-  const total=state.done.reduce((sum,i)=>sum+phases[i][1],learned?learningMinutes:0);
-  $('progress').value=total; $('minutes').textContent=total+' / 360 分钟';
-  if(state.data&&document.body.dataset.statusAlert!=='true'){
-    const predictionCount=state.data.questions.filter(q=>/^[SA]\d$/.test(q.group)).length;
-    const mockCount=state.data.questions.filter(q=>q.round===1||q.round===2).length;
-    $('status').textContent=mockCount?
-      `${state.data.cards.length} 条原逻辑链 · ${predictionCount} 道终极押题 · ${mockCount} 道双科模考题 · 仅在本机保存`:
-      `${state.data.cards.length} 张逻辑卡 · ${state.data.questions.length} 道训练题 · 仅在本机保存`;
-  }
-  const first=button('先学 15 条链',()=>update({mode:'learn'}));
-  first.append(el('small',(learned?'已完成首次复述 · ':'')+learningMinutes+' 分钟'));
-  first.setAttribute('aria-pressed',String(state.mode==='learn'));
-  $('route').replaceChildren(first,...phases.map(([name,min],i)=>{
-    const b=button(name,()=>update({phase:i,mode:'mission',retry:null}));
-    b.setAttribute('aria-pressed',String(state.mode!=='learn'&&i===state.phase));
-    b.append(el('small',(state.done.includes(i)?'已完成 · ':'')+min+' 分钟'));
-    return b;
-  }));
-  for(const b of $('tabs').querySelectorAll('button[data-mode]')) b.setAttribute('aria-pressed',String(b.dataset.mode===state.mode));
-  const p=$('panel'); p.replaceChildren();
-  if(!state.data){
-    p.append(el('h2','导入题库开始训练'),el('p','点击右上角，选择随附的 ICCI 私有题库 JSON。导入后即可开始第一关。'));
+  document.body.dataset.hasBank=String(bank);
+  $('plan-toggle').hidden=!bank;
+  const p=$('panel');
+  p.replaceChildren();
+  if(!bank){
+    togglePlan(false);
+    const welcome=el('section',null,'welcome-card');
+    welcome.append(el('h1','把 15 条逻辑链讲成自己的话'),
+      el('p','从第一条开始。每次读一个场景，合上讲一遍，再用考题验证。'));
+    welcome.append(button('选择本机题库',()=>$('file').click(),'primary welcome-import'),
+      el('p','选择随附的「ICCI-私有题库.json」。题库与答案只保存在当前浏览器。','welcome-note'));
+    p.append(welcome);
     return;
   }
+  renderPlan();
   if(state.mode==='learn') renderLearn(p);
   else if(state.mode==='guide') renderGuide(p);
   else if(state.mode==='mission') renderMission(p);
@@ -250,7 +317,8 @@ function renderErrors(p){
       update({mode:'write',retry:q.id});})));
 }
 function renderWrite(p){
-  const [name,min,group,note]=phases[state.phase];
+  const scheduled=missionWritingContext();
+  const [, ,group,note]=phases[state.phase];
   const phaseKey='phase'+state.phase;
   const eligible=state.data.questions.filter(q=>q.group===group || (group==='变式'&&/^A\d$/.test(q.group)));
   const hasRounds=group==='模考'&&eligible.some(q=>q.round);
@@ -258,8 +326,14 @@ function renderWrite(p){
   const subjectFilter=hasRounds?state.selection.mockSubject||'all':'all';
   const pool=eligible.filter(q=>(roundFilter==='all'||String(q.round)===roundFilter)&&
     (subjectFilter==='all'||q.subject===subjectFilter));
-  p.append(el('h2',name+' · '+min+' 分钟'),el('p',note,'muted'));
-  if(hasRounds){
+  if(scheduled){
+    p.append(el('h2',scheduled.title),el('p',scheduled.description,'muted'));
+    if(scheduled.repeated) p.append(el('p','本轮为复练。这次的作答会单独保存。','muted'));
+  }else{
+    p.append(el('h2','自由选题'),labeledSelect('从哪组题开始',phases.map(([title],i)=>[String(i),title]),String(state.phase),
+      value=>update({phase:Number(value),retry:null,finalQuestion:null})),el('p',note,'muted'));
+  }
+  if(!scheduled&&hasRounds){
     const apply=(key,value)=>{state.selection[key]=value;update({retry:null});};
     p.append(row(
       labeledSelect('模考轮次',[['all','两轮交错'],['1','第一次模考'],['2','第二次模考']],roundFilter,
@@ -268,17 +342,17 @@ function renderWrite(p){
         value=>apply('mockSubject',value))
     ));
   }
-  if(!pool.length&&!state.retry){
+  if(!scheduled&&!pool.length&&!state.retry){
     p.append(el('p','这项筛选下没有题目。请选择其他轮次或科目。'));
     return;
   }
   const finale=state.phase===5&&state.data.questions.find(q=>q.id===state.finalQuestion);
-  const q=state.data.questions.find(q=>q.id===state.retry&&q.id===state.selection[phaseKey])||finale||
+  const q=scheduled?.q||state.data.questions.find(q=>q.id===state.retry&&q.id===state.selection[phaseKey])||finale||
     pool.find(q=>q.id===state.selection[phaseKey])||pool[0]||state.data.questions[0];
   const attempt=state.attempts[q.id]??={};
   // A retry has its own draft, countdown and feedback gate.
   const retry=state.retry===q.id;
-  const draft=retry?(attempt.retry??={}):attempt;
+  const draft=scheduled?.draft||(retry?(attempt.retry??={}):attempt);
   const select=el('select');select.setAttribute('aria-label','选择训练题');
   const choices=pool.includes(q)?pool:[q,...pool];
   choices.forEach(x=>{
@@ -287,10 +361,11 @@ function renderWrite(p){
   });
   select.value=q.id;select.onchange=()=>{state.selection[phaseKey]=select.value;update({retry:null,finalQuestion:null});};
   const category=q.round?'第 '+q.round+' 次模考':/^[SA]\d$/.test(q.group)?q.group+' · 终极押题':q.group;
-  p.append(select,el('span',q.subject+' / '+category+(retry?' / 回炉':''),'tag'),el('h3',q.prompt));
-  const timer=countdown(q.id+(retry?'-retry':''),'开始计时',
+  if(!scheduled) p.append(select);
+  p.append(el('span',q.subject+' / '+category+(retry?' / 回炉':''),'tag'),el('h3',q.prompt));
+  const timer=scheduled?missionClock():countdown(q.id+(retry?'-retry':''),'开始计时',
     [['60 秒框架',1],['15 分钟段落',15],['35 分钟论述',35]]);
-  p.append(timer.controls);
+  if(!draft.submitted) p.append(timer.controls);
   const textarea=field(p,'R1 · 闭卷作答',draft,'draft','先圈题眼，再写分论点、机制链和案例。');
   textarea.readOnly=Boolean(draft.submitted);
   const feedback=button('交卷并核对采分点',()=>{
@@ -298,6 +373,7 @@ function renderWrite(p){
     draft.submitted=true;
     draft.submittedAt=Date.now();
     draft.timed=timer.freeze();
+    if(scheduled) onMissionSubmitted();
     save();render();
   },'primary');
   if(!draft.submitted) p.append(feedback);
@@ -321,12 +397,16 @@ function renderWrite(p){
     }));
     p.append(box);
   }
+  if(scheduled){
+    if(draft.submitted) p.append(button('继续本阶段',finishMissionWriting,'primary'));
+    return;
+  }
   const rotated=[...pool.slice(pool.indexOf(q)+1),...pool.slice(0,pool.indexOf(q)+1)];
   const next=rotated.find(x=>x.subject!==q.subject&&!state.attempts[x.id]?.submitted) ||
     rotated.find(x=>!state.attempts[x.id]?.submitted) || rotated.find(x=>x.subject!==q.subject) || rotated[0];
   p.append(row(
     button('换题 / 交错练',()=>{state.selection[phaseKey]=next?.id; update({retry:null,finalQuestion:null});}),
-    button('回到闯关',()=>update({mode:'mission'}))
+    button('查看学习安排',()=>togglePlan(true,true))
   ));
 }
 

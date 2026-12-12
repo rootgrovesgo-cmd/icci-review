@@ -1,14 +1,54 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>ICCI StudyFormer · 六小时冲刺</title><link rel="stylesheet" href="./style.css?v=757bfab51c"><script defer src="./app.js?v=d1bb43a198"></script><script defer src="./guide.js?v=68fdb1200c"></script><script defer src="./learn.js?v=66aee31a94"></script><script defer src="./mission.js?v=23be2b3b68"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f4f6f3">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>ICCI StudyFormer · 六小时训练</title>
+  <link rel="stylesheet" href="./style.css?v=78c9e461ed">
+  <script defer src="./app.js?v=ceff0731d0"></script>
+  <script defer src="./guide.js?v=4b15913714"></script>
+  <script defer src="./learn.js?v=dbf6047098"></script>
+  <script defer src="./mission.js?v=8efd43d0bc"></script>
 </head>
-<body><header><div><strong>StudyFormer</strong><span>ICCI 617 / 811</span></div><label class="import">导入私有题库<input id="file" type="file" accept=".json,application/json"></label></header>
-<main><section class="hero"><div class="eyebrow">ICCI / 360 MIN</div><h1>先熟悉 15 条底层逻辑链</h1><p>看例子串起整条链，再合上资料复述。</p><button id="start-guide" class="primary" type="button">开始学链</button><div class="progress"><progress id="progress" max="360" value="0"></progress><span id="minutes"></span></div></section>
-<p id="status" role="status">从私有题库导入 15 条答题逻辑、终极押题和两轮双科模考。题库、答案和进度保存在当前浏览器。</p>
-<div class="layout"><aside><h2>训练路线</h2><div id="route"></div></aside>
-<section class="desk" aria-label="训练区"><nav id="tabs" aria-label="练习方式"><button data-mode="learn">先学链</button><button data-mode="guide">做题</button><button data-mode="mission">闯关</button><details class="practice-more"><summary>其他练习</summary><div class="practice-options"><button data-mode="cards">盲抽</button><button data-mode="write">作答</button><button data-mode="errors">回炉</button></div></details></nav>
-<div id="mission-live" hidden><span id="mission-live-name"></span><strong id="mission-live-time"></strong><button type="button" id="mission-live-back">回到任务</button></div><div id="panel"></div></section></div></main>
-<footer>140 分是能力训练目标。训练资料保存在此浏览器。</footer></body></html>
+<body>
+  <header class="app-header">
+    <div class="mast">
+      <div class="app-brand"><strong>StudyFormer</strong><span>ICCI 617 / 811</span></div>
+      <button id="plan-toggle" type="button" aria-controls="plan-drawer" aria-expanded="false" hidden>学习安排</button>
+    </div>
+  </header>
+  <main class="workspace">
+    <section id="plan-drawer" class="plan-drawer" aria-labelledby="plan-title" hidden>
+      <h2 id="plan-title">六小时学习安排</h2>
+      <p id="plan-progress"></p>
+      <div class="session-clock">
+        <span>六小时总计时 <strong id="session-time">0:00:00</strong></span>
+        <button type="button" id="session-toggle">开始计时</button>
+      </div>
+      <div id="route" class="plan-route"></div>
+      <details class="study-tools">
+        <summary>题库与练习工具</summary>
+        <nav id="tabs" aria-label="单项练习">
+          <button type="button" data-mode="learn">学逻辑链</button>
+          <button type="button" data-mode="guide">按题眼选链</button>
+          <button type="button" data-mode="cards">随机抽卡</button>
+          <button type="button" data-mode="write">自由选题</button>
+          <button type="button" data-mode="errors">错题回炉</button>
+        </nav>
+        <p id="status"></p>
+        <button type="button" id="replace-bank">更新本机题库</button>
+      </details>
+    </section>
+    <input id="file" type="file" accept=".json,application/json" hidden>
+    <p id="notice" role="status" hidden></p>
+    <div id="mission-live" hidden>
+      <span id="mission-live-name"></span><strong id="mission-live-time"></strong>
+      <button type="button" id="mission-live-back">回到当前任务</button>
+    </div>
+    <section class="study-desk" aria-label="当前练习"><div id="panel"></div></section>
+  </main>
+  <footer>ICCI 617 / 811 · 140 分为训练目标，实际得分以考试为准。</footer>
+</body>
+</html>

@@ -294,14 +294,9 @@ function renderGuide(panel){
   const previous=button('上一步',()=>{attempt.step=stage-1;update({});focusGuidePrompt();});
   const recall=button('盲抽这条',()=>{state.selection.card=id;update({mode:'cards'});});
   const nextLabel=(!revealed?['核对判题','核对标题','核对论证','完成迁移'][stage]:
-    ['写自己的标题','开始写机制段','换题迁移',coachNextCard(cards,id)?'练下一条链':'进入闯关'][stage]);
+    ['写自己的标题','开始写机制段','换题迁移',coachNextCard(cards,id)?'练下一条链':'去练 S 级押题'][stage]);
   if(stage>0) actions.append(previous);
   if(revealed&&stage===3) actions.append(recall);
   actions.append(button(nextLabel,advance,'primary guide-next'));
   section.append(box,actions);
 }
-
-$('start-guide').onclick=()=>{
-  update({mode:'learn'});
-  ($('learn')||$('panel')).scrollIntoView({block:'start'});
-};
