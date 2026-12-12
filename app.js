@@ -6,8 +6,8 @@ const phases = [
   ['遗产活化',55,'S2','先回提 S1，再练 04 / 02 / 06。把史实、推断与创作分层。', ['04','02','06','10']],
   ['智能组织',55,'S3','回提前两关，写清岗位、知识与反馈如何连到价值。', ['08','11','13']],
   ['文化出海',55,'S4','练 09 / 07 / 03，再给每项传播风险匹配一项措施。', ['09','07','03']],
-  ['模考迁移',60,'模考','两科交错练。617 压缩分论点；811 补用户旅程、预算和指标。', ['14','15']],
-  ['冷启动验收',80,'变式','盲抽薄弱卡，再限时写一篇论述。最后回炉一个漏点，复核案例边界。', []]
+  ['双科模考',60,'模考','按轮次和科目选题。617 压缩分论点；811 补用户旅程、预算和指标。', ['14','15']],
+  ['A 级与验收',80,'变式','盲抽薄弱卡，再选一道 A 级押题或变式限时写作。最后回炉一个漏点。', []]
 ];
 const initial = {phase:0,mode:'write',done:[],reviews:{},attempts:{},timers:{},selection:{}};
 let state;
@@ -28,6 +28,27 @@ function button(text, click, cls) {
   return b;
 }
 function row(...items) { const r=el('div',null,'row'); r.append(...items); return r; }
+function labeledSelect(label, options, value, onChange){
+  const wrapper=el('label',label,'filter');
+  const select=el('select');
+  options.forEach(([id,text])=>{
+    const option=el('option',text);
+    option.value=id;
+    select.append(option);
+  });
+  select.value=value;
+  select.onchange=()=>onChange(select.value);
+  wrapper.append(select);
+  return wrapper;
+}
+function sourceLink(url){
+  if(typeof url!=='string'||!/^https:\/\/(?:www\.notion\.so|app\.notion\.com)\//.test(url)) return el('span');
+  const link=el('a','在 Notion 查看原资料');
+  link.href=url;
+  link.target='_blank';
+  link.rel='noreferrer noopener';
+  return link;
+}
 function update(changes) { Object.assign(state,changes); save(); render(); }
 function dataValid(d) {
   const str = v => typeof v==='string' && v.trim().length>0;
@@ -45,6 +66,16 @@ $('file').onchange=async event=>{
     if (file.size>2000000) throw new Error();
     const data=JSON.parse(await file.text());
     if (!dataValid(data)) throw new Error();
+    const oldQuestions=new Map(state.data?.questions.map(q=>[q.id,q])||[]);
+    for(const q of data.questions){
+      const previous=oldQuestions.get(q.id);
+      const attempt=state.attempts[q.id];
+      if(!previous||!attempt) continue;
+      for(const draft of [attempt,attempt.retry]){
+        if(!draft?.checked) continue;
+        draft.checked=draft.checked.map(i=>q.points.indexOf(previous.points[i])).filter(i=>i>=0);
+      }
+    }
     update({data});
   } catch { $('status').textContent='导入失败。请选择随附的 ICCI 私有题库 JSON。'; }
   event.target.value='';
@@ -53,7 +84,13 @@ $('tabs').onclick=e=>{if(e.target.dataset.mode) update({mode:e.target.dataset.mo
 function render(){
   const total=state.done.reduce((sum,i)=>sum+phases[i][1],0);
   $('progress').value=total; $('minutes').textContent=total+' / 360 分钟';
-  if(state.data) $('status').textContent=state.data.cards.length+' 张逻辑卡 · '+state.data.questions.length+' 道训练题 · 答案与进度仅保存在此浏览器';
+  if(state.data){
+    const predictionCount=state.data.questions.filter(q=>/^[SA]\d$/.test(q.group)).length;
+    const mockCount=state.data.questions.filter(q=>q.round===1||q.round===2).length;
+    $('status').textContent=mockCount?
+      `${state.data.cards.length} 条原逻辑链 · ${predictionCount} 道终极押题 · ${mockCount} 道双科模考题 · 仅在本机保存`:
+      `${state.data.cards.length} 张逻辑卡 · ${state.data.questions.length} 道训练题 · 仅在本机保存`;
+  }
   $('route').replaceChildren(...phases.map(([name,min],i)=>{
     const b=button(name,()=>update({phase:i,mode:'write'}));
     b.setAttribute('aria-pressed',String(i===state.phase));
@@ -89,7 +126,7 @@ function renderCards(p){
   field(p,'先写下你的记忆',attempt,'draft','三个关键词 → 一条机制链 → 一个边界');
   const reveal=button('核对原模型',()=>{
     const result=el('div',null,'feedback');
-    result.append(el('h3',c.name),el('p',c.answer,'reference'),
+    result.append(el('h3',c.name),el('p',c.answer,'reference'),sourceLink(c.source),
       row(...[['断链 · 10 分钟',10],['勉强提取 · 35 分钟',35],['能独立展开 · 90 分钟',90]].map(([label,min])=>
         button(label,()=>{state.reviews[c.id]={due:Date.now()+min*60000};delete state.selection.card;save();render();})
       )));
@@ -116,7 +153,26 @@ function renderErrors(p){
 function renderWrite(p){
   const [name,min,group,note]=phases[state.phase];
   const phaseKey='phase'+state.phase;
-  const pool=state.data.questions.filter(q=>q.group===group);
+  const eligible=state.data.questions.filter(q=>q.group===group || (group==='变式'&&/^A\d$/.test(q.group)));
+  const hasRounds=group==='模考'&&eligible.some(q=>q.round);
+  const roundFilter=hasRounds?state.selection.mockRound||'all':'all';
+  const subjectFilter=hasRounds?state.selection.mockSubject||'all':'all';
+  const pool=eligible.filter(q=>(roundFilter==='all'||String(q.round)===roundFilter)&&
+    (subjectFilter==='all'||q.subject===subjectFilter));
+  p.append(el('h2',name+' · '+min+' 分钟'),el('p',note,'muted'));
+  if(hasRounds){
+    const apply=(key,value)=>{state.selection[key]=value;update({retry:null});};
+    p.append(row(
+      labeledSelect('模考轮次',[['all','两轮交错'],['1','第一次模考'],['2','第二次模考']],roundFilter,
+        value=>apply('mockRound',value)),
+      labeledSelect('科目',[['all','617 和 811'],['617','617'],['811','811']],subjectFilter,
+        value=>apply('mockSubject',value))
+    ));
+  }
+  if(!pool.length&&!state.retry){
+    p.append(el('p','这项筛选下没有题目。请选择其他轮次或科目。'));
+    return;
+  }
   const q=state.data.questions.find(q=>q.id===state.retry&&q.id===state.selection[phaseKey])||
     pool.find(q=>q.id===state.selection[phaseKey])||pool[0]||state.data.questions[0];
   const attempt=state.attempts[q.id]??={};
@@ -125,13 +181,13 @@ function renderWrite(p){
   const draft=retry?(attempt.retry??={}):attempt;
   const select=el('select');select.setAttribute('aria-label','选择训练题');
   const choices=pool.includes(q)?pool:[q,...pool];
-  choices.forEach((x,i)=>{
-    const o=el('option',x.subject+' · '+(x.group.startsWith('S')?x.group:x.title)+' · 第 '+(i+1)+' 题');
+  choices.forEach(x=>{
+    const o=el('option',x.subject+' · '+x.title);
     o.value=x.id;select.append(o);
   });
   select.value=q.id;select.onchange=()=>{state.selection[phaseKey]=select.value;update({retry:null});};
-  p.append(el('h2',name+' · '+min+' 分钟'),el('p',note,'muted'),select,
-    el('span',q.subject+' / '+q.group+(retry?' / 回炉':''),'tag'),el('h3',q.prompt));
+  const category=q.round?'第 '+q.round+' 次模考':/^[SA]\d$/.test(q.group)?q.group+' · 终极押题':q.group;
+  p.append(select,el('span',q.subject+' / '+category+(retry?' / 回炉':''),'tag'),el('h3',q.prompt));
   const clock=el('span',null,'clock'), timerKey=q.id+(retry?'-retry':'');
   const timer=state.timers[timerKey]??={ms:60000};
   function left(){return timer.end?Math.max(0,timer.end-Date.now()):timer.ms;}
@@ -169,7 +225,7 @@ function renderWrite(p){
       label.append(input,el('span',point));box.append(label);
     });
     refresh();box.append(tally);
-    const details=el('details');details.append(el('summary','展开机制、案例和参考论证'),el('p',q.answer,'reference'));box.append(details);
+    const details=el('details');details.append(el('summary','展开机制、案例和参考论证'),el('p',q.answer,'reference'),sourceLink(q.source));box.append(details);
     field(box,'R2 · 改写最薄弱的一段',draft,'r2','我的判断是什么？用哪项事实支持？因果机制是什么？在哪个条件下会失效？');
     box.append(button(attempt.missed?'已在错题本 · 标为订正':'加入错题本',()=>{
       if(attempt.missed&&!draft.r2?.trim()) {tally.textContent='先完成 R2 再标为订正。';return;}
