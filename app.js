@@ -20,6 +20,10 @@ if(!state.guideReady){
   state.guideReady=true;
   state.mode='guide';
 }
+if(!state.triggerCoachReady){
+  state.triggerCoachReady=true;
+  state.mode='guide';
+}
 function save() {
   try { localStorage.setItem(key,JSON.stringify(state)); }
   catch { $('status').textContent='浏览器无法写入本地保存。本页仍可训练，刷新可能丢失进度。'; }
@@ -61,8 +65,16 @@ function update(changes) { Object.assign(state,changes); save(); render(); }
 function dataValid(d) {
   const str = v => typeof v==='string' && v.trim().length>0;
   const unique = rows => new Set(rows.map(x=>x.id)).size===rows.length;
+  const guideValid = c => {
+    if(c.notion===undefined&&c.drills===undefined) return true;
+    return c.notion && str(c.notion.title) && str(c.notion.chain) && str(c.notion.memory) &&
+      Array.isArray(c.notion.points) && c.notion.points.every(p=>p&&str(p.heading)&&str(p.chain)) &&
+      Array.isArray(c.drills) && c.drills.length>0 && c.drills.every(drill=>
+        drill && [drill.trigger,drill.prompt,drill.subject,drill.task,drill.diagnosis,drill.mechanism,drill.transfer].every(str) &&
+        Array.isArray(drill.headings) && drill.headings.length>0 && drill.headings.every(str));
+  };
   return d && Array.isArray(d.cards) && d.cards.length===15 &&
-    d.cards.every(c=>c && [c.id,c.name,c.prompt,c.answer].every(str)) && unique(d.cards) &&
+    d.cards.every(c=>c && [c.id,c.name,c.prompt,c.answer].every(str) && guideValid(c)) && unique(d.cards) &&
     Array.isArray(d.questions) && d.questions.length && d.questions.every(q=>q &&
       [q.id,q.group,q.subject,q.title,q.prompt,q.answer].every(str) &&
       Array.isArray(q.points) && q.points.length && q.points.every(str)) && unique(d.questions);

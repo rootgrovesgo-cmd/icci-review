@@ -1,99 +1,271 @@
 'use strict';
 
 const guideGroups = [
-  {label:'生成与治理',cards:['05','12','13','10'],cue:'先解释谁在做、结果怎样形成，再补上价值判断和责任。'},
-  {label:'传承与组织',cards:['04','06','08'],cue:'先找到资源和参与主体，再解释能力如何积累、价值如何回流。'},
-  {label:'传播与运营',cards:['09','03','07','11'],cue:'按题目区分曝光、参与、持续运营和信任。找准要解释的结果。'},
-  {label:'体验与叙事',cards:['01','02','14','15'],cue:'从观众行动或环境输入写起，解释体验怎样产生意义与价值。'}
+  {label:'生成与治理',cards:['05','12','13','10']},
+  {label:'传承与组织',cards:['04','06','08']},
+  {label:'传播与运营',cards:['09','03','07','11']},
+  {label:'体验与叙事',cards:['01','02','14','15']}
 ];
 const guideOrder = guideGroups.flatMap(group=>group.cards);
+const guideStages = ['判题选链','拟答题标题','写机制段','换题迁移'];
 
-function guidePosition(id,stage=0){
-  state.guide??={visited:[]};
+function guidePosition(id,trigger){
+  state.guide??={};
   state.guide.id=id;
-  state.guide.stage=stage;
+  state.guide.trigger=trigger;
   update({mode:'guide'});
 }
 
-function renderGuide(panel){
-  const data=state.guide??={visited:[]};
-  const cards=new Map(state.data.cards.map(card=>[card.id,card]));
-  const order=guideOrder.filter(id=>cards.has(id));
-  const id=order.includes(data.id)?data.id:order[0];
-  if(!id){
-    panel.append(el('p','请重新导入随附的私有题库，打开原链导练。'));
+function modelTitle(card){
+  return card?.notion?.title||card?.name.split('｜')[1]||card?.name||'另一个模型';
+}
+
+function coachText(parent,label,text){
+  if(!text) return;
+  const section=el('div',null,'coach-point');
+  const paragraph=el('p',null,'reference');
+  let offset=0;
+  for(const link of text.matchAll(/\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/g)){
+    paragraph.append(text.slice(offset,link.index));
+    const anchor=el('a',link[1]);
+    anchor.href=link[2];
+    anchor.target='_blank';
+    anchor.rel='noreferrer noopener';
+    paragraph.append(anchor);
+    offset=link.index+link[0].length;
+  }
+  paragraph.append(text.slice(offset));
+  section.append(el('h4',label),paragraph);
+  parent.append(section);
+}
+
+function coachChoice(label,value,selected,name){
+  const wrapper=el('label',null,'trigger-choice');
+  const input=el('input');
+  input.type='radio';
+  input.name=name;
+  input.value=value;
+  input.checked=selected===value;
+  wrapper.append(input,el('span',label));
+  return wrapper;
+}
+
+function modelSources(parent,card,stage){
+  const n=card.notion;
+  if(stage===1){
+    const list=el('ol',null,'coach-original-points');
+    n.points.forEach(point=>{list.append(el('li',point.heading));});
+    parent.append(list);
+    if(n.targets) coachText(parent,'原页题型靶向',n.targets);
     return;
   }
-  const card=cards.get(id);
-  const group=guideGroups.find(group=>group.cards.includes(id));
-  const current=order.indexOf(id);
-  const next=order[current+1];
-  const remaining=order.find(key=>key!==id&&!data.visited.includes(key));
-  const previous=order[current-1];
-  const [,title,chain]=card.name.split('｜');
-  const stages=chain?.split(/(→|×)/).filter(Boolean)||[];
-  const active=Number(data.stage)||0;
+  if(stage===2){
+    const points=el('details');
+    points.append(el('summary','按分论点核对原页机制链'));
+    n.points.forEach(point=>coachText(points,point.heading,[point.chain,point.explanation].filter(Boolean).join('\n\n')));
+    parent.append(points);
+    if(n.boundary) coachText(parent,'原页边界',n.boundary);
+    if(n.frontier||n.frontierIdea){
+      const frontier=el('details');
+      frontier.append(el('summary','核对前沿证据与推论'));
+      coachText(frontier,'Notion 原页案例',n.frontier);
+      coachText(frontier,'原页研究延伸',n.frontierIdea);
+      parent.append(frontier);
+    }
+    parent.append(sourceLink(card.source));
+    return;
+  }
+  if(stage===3){
+    const more=el('details');
+    more.append(el('summary','核对原页的特色表达'));
+    coachText(more,'审题后可改写的小标题',n.signature);
+    coachText(more,'收尾可用的判断',n.closing);
+    more.append(sourceLink(card.source));
+    parent.append(more);
+  }
+}
+
+function triggerSearch(section,cards){
+  const search=el('label','从命题触发词找题','coach-label');
+  const query=el('input');
+  query.type='search';
+  query.placeholder='输入题干关键词';
+  search.append(query);
+  const results=el('div',null,'trigger-tabs trigger-results');
+  results.setAttribute('role','region');
+  results.setAttribute('aria-label','触发词匹配结果');
+  query.oninput=()=>{
+    const clean=value=>value.toLowerCase().replace(/\s+/g,'');
+    const value=clean(query.value);
+    const matches=[];
+    if(value){
+      for(const id of guideOrder){
+        const card=cards.get(id);
+        for(const drill of card?.drills||[]){
+          if(clean(drill.trigger).includes(value)||value.includes(clean(drill.trigger))){
+            matches.push(button(drill.trigger+' · '+drill.subject+' · 题位 '+id,()=>guidePosition(id,drill.trigger)));
+          }
+        }
+      }
+    }
+    results.replaceChildren(...(matches.length?matches:value?[el('p','暂未匹配。试试题干里的核心名词，或从下方选原触发词。','muted')]:[]));
+  };
+  const filters=el('div',null,'trigger-filters');
+  filters.append(search,results);
+  section.append(filters);
+}
+
+function coachNextCard(cards,id){
+  const order=guideOrder.filter(key=>cards.get(key)?.drills?.length);
+  const index=order.indexOf(id);
+  const rotated=[...order.slice(index+1),...order.slice(0,index)];
+  return rotated.find(key=>!cards.get(key).drills.some(drill=>state.coach?.[key+':'+drill.trigger]?.done));
+}
+
+function renderGuide(panel){
+  const data=state.guide??={};
+  const cards=new Map(state.data.cards.map(card=>[card.id,card]));
+  const order=guideOrder.filter(id=>cards.get(id)?.drills?.length&&cards.get(id)?.notion);
   const section=el('section');
   section.id='guide';
+  panel.append(section);
+  if(!order.length){
+    section.append(el('h2','命题触发词导练'),el('p','请导入更新后的私有题库，即可把原模型练到实际题干里。原逻辑卡与作答记录仍可使用。'));
+    return;
+  }
+  const id=order.includes(data.id)?data.id:order[0];
+  const card=cards.get(id);
+  const drill=card.drills.find(item=>item.trigger===data.trigger)||card.drills[0];
+  const coach=state.coach??={};
+  const attempt=coach[id+':'+drill.trigger]??={step:0,revealed:{}};
+  const stage=Math.min(Math.max(attempt.step||0,0),3);
+  const revealed=Boolean(attempt.revealed[stage]);
+  const progress=order.filter(key=>cards.get(key).drills.some(item=>coach[key+':'+item.trigger]?.done)).length;
   const header=el('div',null,'guide-heading');
-  header.append(el('h2','把 15 条链顺一遍'),el('span',data.visited.length+' / '+order.length+' 已顺过','tag'));
-  const tabs=el('div',null,'guide-tabs');
-  guideGroups.forEach(chapter=>{
-    const first=chapter.cards.find(key=>cards.has(key)&&!data.visited.includes(key))||chapter.cards.find(key=>cards.has(key));
+  header.append(el('h2','从题干走到答案'),el('span',progress+' / '+order.length+' 条链已完成一题','tag'));
+  section.append(header);
+  triggerSearch(section,cards);
+  const family=guideGroups.find(group=>group.cards.includes(id));
+  const tabs=el('nav',null,'guide-tabs trigger-tabs');
+  tabs.setAttribute('aria-label','命题方向');
+  guideGroups.forEach(group=>{
+    const first=group.cards.find(key=>order.includes(key)&&!cards.get(key).drills.some(item=>coach[key+':'+item.trigger]?.done))||group.cards.find(key=>order.includes(key));
     if(!first) return;
-    const tab=button(chapter.label,()=>guidePosition(first));
-    tab.setAttribute('aria-pressed',String(chapter===group));
+    const tab=button(group.label,()=>guidePosition(first));
+    tab.setAttribute('aria-pressed',String(family===group));
     tabs.append(tab);
   });
-  const box=el('div',null,'guide-card');
-  box.append(el('div',`第 ${current+1} 条 · 原卡 ${id}`,'guide-counter'),el('h3',title||card.name),el('p',group.cue,'muted'),
-    el('p','题干信号 · '+card.prompt));
-  if(stages.length){
-    const flow=el('ol',null,'guide-flow');
-    stages.forEach((step,i)=>{
-      if(i%2){
-        flow.append(el('li',step,'guide-arrow'));
-      } else {
-        const hidden=i/2>active;
-        flow.append(el('li',hidden?'先想一下':step,hidden?'guide-hidden':'guide-step'));
-      }
-    });
-    box.append(flow);
-  }
-  const hiddenSteps=stages.length>active*2+1;
-  if(hiddenSteps){
-    box.append(el('p',stages[1]==='×'?'先想还有哪个价值维度需要单独评估。':'先用一句「因为……所以……」说出下一环为什么出现。','guide-prompt'));
-  } else {
-    box.append(el('p','遮住关键词复述一遍，再选一个题干信号，试着用这条链写一句因果判断。','guide-prompt'));
-    const mechanism=el('details');
-    mechanism.append(el('summary','展开 Notion 原链与案例'),el('p',card.answer,'reference'),sourceLink(card.source));
-    box.append(mechanism);
-  }
-  const advance=()=>{
-    if(hiddenSteps){
-      guidePosition(id,active+1);
-      return;
-    }
-    if(!data.visited.includes(id)) data.visited.push(id);
-    if(next||remaining) guidePosition(next||remaining);
-    else update({mode:'mission'});
-  };
-  const actions=el('div',null,'guide-actions');
-  const back=button('上一条',()=>guidePosition(previous));
-  back.disabled=!previous;
-  const recall=button('闭卷复述这条',()=>{
-    state.selection.card=id;
-    update({mode:'cards'});
+  section.append(tabs);
+  const routes=el('div',null,'trigger-filters');
+  routes.append(labeledSelect('当前题位',family.cards.filter(key=>order.includes(key)).map(key=>[key,'原卡 '+key]),id,guidePosition),
+    labeledSelect('原页命题触发词',card.drills.map(item=>[item.trigger,item.trigger]),drill.trigger,trigger=>guidePosition(id,trigger)));
+  section.append(routes);
+  const bar=el('ol',null,'guide-stagebar');
+  guideStages.forEach((label,i)=>{
+    const pill=el('li',(i+1)+' '+label,'guide-stage');
+    if(i===stage) pill.setAttribute('aria-current','step');
+    if(attempt.revealed[i]) pill.dataset.completed='true';
+    bar.append(pill);
   });
-  const primary=button(hiddenSteps?'揭开下一环':next||remaining?'已顺过，下一条':'完成导练，进入闯关',()=>{
-    advance();
-    document.querySelector('.guide-next')?.focus({preventScroll:true});
-  },'primary guide-next');
-  actions.append(back);
-  if(!hiddenSteps) actions.append(recall);
-  actions.append(primary);
-  section.append(header,tabs,box,actions);
-  panel.append(section);
+  const box=el('article',null,'guide-card');
+  box.append(el('p',drill.subject+' · '+drill.task+' · 训练题','guide-counter'),
+    el('h3',drill.prompt,'trigger-prompt'),el('p','触发词 · '+drill.trigger,'tag'),bar);
+
+  const fields=el('div',null,'coach-fields');
+  const feedback=el('div',null,'coach-answer');
+  const contrast=cards.get(drill.contrast?.id);
+  let valid=()=>true;
+  if(stage===0){
+    const question=el('fieldset');
+    question.append(el('legend','这道题，哪条链放主位？'));
+    const options=contrast?[card,contrast].sort((a,b)=>a.id.localeCompare(b.id)):[card];
+    options.forEach(option=>{
+      const label=coachChoice(modelTitle(option),option.id,attempt.chosen,'primary-model');
+      const input=label.querySelector('input');
+      input.disabled=revealed;
+      input.onchange=()=>{attempt.chosen=input.value;save();};
+      question.append(label);
+    });
+    fields.append(question);
+    field(fields,'先写题目真正要你解释的结果',attempt,'diagnosis','例如：作者贡献如何被识别和归因。').readOnly=revealed;
+    valid=()=>Boolean(attempt.chosen&&attempt.diagnosis?.trim());
+    if(revealed){
+      coachText(feedback,attempt.chosen===id?'主链匹配':'再看题目真正要解释的对象',drill.diagnosis);
+      coachText(feedback,'原链 · '+modelTitle(card),card.notion.chain+'\n记忆钩子 · '+card.notion.memory);
+      if(contrast) coachText(feedback,'相近链 · '+modelTitle(contrast),drill.contrast.reason);
+    }
+  } else if(stage===1){
+    field(fields,'为这道题拟 2–3 个能直接上卷的小标题',attempt,'headings','每行写一个。先让标题回答题干，再安排前后关系。').readOnly=revealed;
+    valid=()=>Boolean(attempt.headings?.trim());
+    if(revealed){
+      const list=el('ol',null,'coach-target-headings');
+      drill.headings.forEach(heading=>list.append(el('li',heading)));
+      feedback.append(el('h4','这道题的标题骨架'),list);
+      const original=el('details');
+      original.append(el('summary','对照原页的通用标题'));
+      modelSources(original,card,stage);
+      feedback.append(original);
+    }
+  } else if(stage===2){
+    field(fields,'挑一个标题，写一段“论点 → 中间机制 → 证据 → 边界”',attempt,'paragraph','说清是谁在什么条件下做了什么，为什么会带来题干中的结果。').readOnly=revealed;
+    valid=()=>Boolean(attempt.paragraph?.trim());
+    if(revealed){
+      coachText(feedback,'本题应写出的中间机制',drill.mechanism);
+      coachText(feedback,'案例里的可用证据',drill.caseUse||card.notion.caseHook);
+      coachText(feedback,'这段论证的边界',drill.boundary);
+      coachText(feedback,'参考段落',drill.sample);
+      modelSources(feedback,card,stage);
+    }
+  } else {
+    coachText(fields,'换一道问法',drill.transfer);
+    const label=el('label','写一句新的开头或机制判断','coach-label');
+    const draft=el('textarea');
+    draft.value=attempt.transferAnswer||'';
+    draft.readOnly=revealed;
+    draft.oninput=()=>{attempt.transferAnswer=draft.value;save();};
+    label.append(draft);
+    fields.append(label);
+    valid=()=>Boolean(attempt.transferAnswer?.trim());
+    if(revealed){
+      coachText(feedback,'迁移自评','新问法里哪些环节可以保留？哪一步必须换对象、证据或评价标准？在你的句子里指出那一处。');
+      modelSources(feedback,card,stage);
+    }
+  }
+  const warning=el('p',null,'coach-warning');
+  warning.setAttribute('role','status');
+  box.append(fields);
+  if(revealed) box.append(feedback);
+  box.append(warning);
+  const advance=()=>{
+    if(!revealed){
+      if(!valid()){
+        warning.textContent=stage===0?'先选一条主链，再写一句你的判题判断。':'先写一条自己的答案，再核对。';
+        (fields.querySelector('input:not(:disabled):not(:checked)')||fields.querySelector('textarea'))?.focus();
+        return;
+      }
+      attempt.revealed[stage]=true;
+      if(stage===3) attempt.done=true;
+      update({});
+      document.querySelector('.coach-answer')?.scrollIntoView({block:'nearest'});
+    } else if(stage<3) {
+      attempt.step=stage+1;
+      update({});
+    } else {
+      const next=coachNextCard(cards,id);
+      if(next) guidePosition(next);
+      else update({mode:'mission'});
+    }
+  };
+  const actions=el('div',null,'guide-actions coach-actions');
+  const previous=button('上一步',()=>{attempt.step=stage-1;update({});});
+  previous.disabled=stage===0;
+  const recall=button('盲抽这条',()=>{state.selection.card=id;update({mode:'cards'});});
+  const nextLabel=(!revealed?['核对判题','核对标题','核对论证','完成迁移'][stage]:
+    ['写自己的标题','开始写机制段','换题迁移',coachNextCard(cards,id)?'练下一条链':'进入闯关'][stage]);
+  actions.append(previous);
+  if(revealed&&stage===3) actions.append(recall);
+  actions.append(button(nextLabel,advance,'primary guide-next'));
+  section.append(box,actions);
 }
 
 $('start-guide').onclick=()=>{
