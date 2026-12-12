@@ -16,6 +16,10 @@ if(!state.missionReady){
   state.missionReady=true;
   state.mode='mission';
 }
+if(!state.guideReady){
+  state.guideReady=true;
+  state.mode='guide';
+}
 function save() {
   try { localStorage.setItem(key,JSON.stringify(state)); }
   catch { $('status').textContent='浏览器无法写入本地保存。本页仍可训练，刷新可能丢失进度。'; }
@@ -87,6 +91,7 @@ $('file').onchange=async event=>{
 $('tabs').onclick=e=>{if(e.target.dataset.mode) update({mode:e.target.dataset.mode});};
 function render(){
   currentTick=null;
+  document.body.dataset.mode=state.mode;
   const total=state.done.reduce((sum,i)=>sum+phases[i][1],0);
   $('progress').value=total; $('minutes').textContent=total+' / 360 分钟';
   if(state.data){
@@ -108,7 +113,8 @@ function render(){
     p.append(el('h2','导入题库开始训练'),el('p','点击右上角，选择随附的 ICCI 私有题库 JSON。导入后即可开始第一关。'));
     return;
   }
-  if(state.mode==='mission') renderMission(p);
+  if(state.mode==='guide') renderGuide(p);
+  else if(state.mode==='mission') renderMission(p);
   else if(state.mode==='cards') renderCards(p);
   else if(state.mode==='errors') renderErrors(p);
   else renderWrite(p);
