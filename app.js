@@ -2,12 +2,12 @@
 const $ = id => document.getElementById(id);
 const key = 'icci-studyformer-v1';
 const phases = [
-  ['人机共创',55,'S1','先冷启动，再回提 05 / 12 / 13，写一段解释人如何保留审美判断。', ['05','12','13','01']],
-  ['遗产活化',55,'S2','先回提 S1，再练 04 / 02 / 06。把史实、推断与创作分层。', ['04','02','06','10']],
-  ['智能组织',55,'S3','回提前两关，写清岗位、知识与反馈如何连到价值。', ['08','11','13']],
-  ['文化出海',55,'S4','练 09 / 07 / 03，再给每项传播风险匹配一项措施。', ['09','07','03']],
+  ['人机共创',35,'S1','先回提 05 / 12 / 13，再写一段解释人如何保留审美判断。', ['05','12','13','01']],
+  ['遗产活化',35,'S2','先回提 S1，再练 04 / 02 / 06。把史实、推断与创作分层。', ['04','02','06','10']],
+  ['智能组织',35,'S3','回提前两关，写清岗位、知识与反馈如何连到价值。', ['08','11','13']],
+  ['文化出海',35,'S4','练 09 / 07 / 03，再给每项传播风险匹配一项措施。', ['09','07','03']],
   ['双科模考',60,'模考','按轮次和科目选题。617 压缩分论点；811 补用户旅程、预算和指标。', ['14','15']],
-  ['A 级与验收',80,'变式','盲抽薄弱卡，再选一道 A 级押题或变式限时写作。最后回炉一个漏点。', []]
+  ['A 级与验收',70,'变式','盲抽薄弱卡，再选一道 A 级押题或变式限时写作。最后回炉一个漏点。', []]
 ];
 const initial = {phase:0,mode:'mission',done:[],reviews:{},attempts:{},timers:{},selection:{}};
 let state;
@@ -23,6 +23,10 @@ if(!state.guideReady){
 if(!state.triggerCoachReady){
   state.triggerCoachReady=true;
   state.mode='guide';
+}
+if(!state.learnFirstReady){
+  state.learnFirstReady=true;
+  state.mode='learn';
 }
 function save() {
   try { localStorage.setItem(key,JSON.stringify(state)); }
@@ -76,8 +80,15 @@ function dataValid(d) {
         drill && [drill.trigger,drill.prompt,drill.subject,drill.task,drill.diagnosis,drill.mechanism,drill.transfer].every(str) &&
         Array.isArray(drill.headings) && drill.headings.length>0 && drill.headings.every(str));
   };
+  const lessonValid = c => {
+    if(c.lesson===undefined) return true;
+    const {definition,scene,steps,recall}=c.lesson||{};
+    return str(definition)&&str(scene)&&Array.isArray(steps)&&steps.length===3&&
+      steps.every(s=>s&&str(s.label)&&str(s.explain))&&Array.isArray(recall)&&recall.length===3&&
+      recall.every(r=>r&&str(r.prompt)&&str(r.key));
+  };
   return d && Array.isArray(d.cards) && d.cards.length===15 &&
-    d.cards.every(c=>c && [c.id,c.name,c.prompt,c.answer].every(str) && guideValid(c)) && unique(d.cards) &&
+    d.cards.every(c=>c && [c.id,c.name,c.prompt,c.answer].every(str) && guideValid(c)&&lessonValid(c)) && unique(d.cards) &&
     Array.isArray(d.questions) && d.questions.length && d.questions.every(q=>q &&
       [q.id,q.group,q.subject,q.title,q.prompt,q.answer].every(str) &&
       Array.isArray(q.points) && q.points.length && q.points.every(str)) && unique(d.questions);
@@ -116,7 +127,8 @@ function render(){
   currentTick=null;
   document.body.dataset.mode=state.mode;
   document.body.dataset.hasBank=String(Boolean(state.data));
-  const total=state.done.reduce((sum,i)=>sum+phases[i][1],0);
+  const learned=Boolean(state.data&&learningProgress(state.data.cards).recalled===state.data.cards.length);
+  const total=state.done.reduce((sum,i)=>sum+phases[i][1],learned?learningMinutes:0);
   $('progress').value=total; $('minutes').textContent=total+' / 360 分钟';
   if(state.data&&document.body.dataset.statusAlert!=='true'){
     const predictionCount=state.data.questions.filter(q=>/^[SA]\d$/.test(q.group)).length;
@@ -125,9 +137,12 @@ function render(){
       `${state.data.cards.length} 条原逻辑链 · ${predictionCount} 道终极押题 · ${mockCount} 道双科模考题 · 仅在本机保存`:
       `${state.data.cards.length} 张逻辑卡 · ${state.data.questions.length} 道训练题 · 仅在本机保存`;
   }
-  $('route').replaceChildren(...phases.map(([name,min],i)=>{
+  const first=button('先学 15 条链',()=>update({mode:'learn'}));
+  first.append(el('small',(learned?'已完成首次复述 · ':'')+learningMinutes+' 分钟'));
+  first.setAttribute('aria-pressed',String(state.mode==='learn'));
+  $('route').replaceChildren(first,...phases.map(([name,min],i)=>{
     const b=button(name,()=>update({phase:i,mode:'mission',retry:null}));
-    b.setAttribute('aria-pressed',String(i===state.phase));
+    b.setAttribute('aria-pressed',String(state.mode!=='learn'&&i===state.phase));
     b.append(el('small',(state.done.includes(i)?'已完成 · ':'')+min+' 分钟'));
     return b;
   }));
@@ -137,7 +152,8 @@ function render(){
     p.append(el('h2','导入题库开始训练'),el('p','点击右上角，选择随附的 ICCI 私有题库 JSON。导入后即可开始第一关。'));
     return;
   }
-  if(state.mode==='guide') renderGuide(p);
+  if(state.mode==='learn') renderLearn(p);
+  else if(state.mode==='guide') renderGuide(p);
   else if(state.mode==='mission') renderMission(p);
   else if(state.mode==='cards') renderCards(p);
   else if(state.mode==='errors') renderErrors(p);

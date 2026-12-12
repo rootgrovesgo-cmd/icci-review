@@ -302,6 +302,6 @@ function renderGuide(panel){
 }
 
 $('start-guide').onclick=()=>{
-  update({mode:'guide'});
-  ($('guide')||$('panel')).scrollIntoView({block:'start'});
+  update({mode:'learn'});
+  ($('learn')||$('panel')).scrollIntoView({block:'start'});
 };
