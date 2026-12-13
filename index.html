@@ -3,52 +3,57 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#f4f6f3">
+  <meta name="theme-color" content="#f6f7f3">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <title>ICCI StudyFormer · 六小时训练</title>
-  <link rel="stylesheet" href="./style.css?v=78c9e461ed">
-  <script defer src="./app.js?v=ceff0731d0"></script>
+  <title>StudyFormer · ICCI 每日训练</title>
+  <link rel="stylesheet" href="./style.css?v=a055327c4f">
+  <script defer src="./app.js?v=cb57094beb"></script>
   <script defer src="./guide.js?v=4b15913714"></script>
   <script defer src="./learn.js?v=dbf6047098"></script>
-  <script defer src="./mission.js?v=8efd43d0bc"></script>
+  <script defer src="./mission.js?v=5d831f7053"></script>
+  <script defer src="./round.js?v=e201f1a04e"></script>
+  <script defer src="./cases.js?v=63333a6731"></script>
+  <script defer src="./daily.js?v=41124a38d7"></script>
 </head>
 <body>
   <header class="app-header">
     <div class="mast">
       <div class="app-brand"><strong>StudyFormer</strong><span>ICCI 617 / 811</span></div>
-      <button id="plan-toggle" type="button" aria-controls="plan-drawer" aria-expanded="false" hidden>学习安排</button>
+      <button id="plan-toggle" type="button" aria-controls="plan-drawer" aria-expanded="false" hidden>今日安排</button>
     </div>
   </header>
   <main class="workspace">
-    <section id="plan-drawer" class="plan-drawer" aria-labelledby="plan-title" hidden>
-      <h2 id="plan-title">六小时学习安排</h2>
+    <p id="notice" role="status" hidden></p>
+    <aside id="plan-drawer" class="plan-drawer" aria-labelledby="plan-title" hidden>
+      <div class="plan-heading"><h2 id="plan-title">今日训练</h2><span id="day-date"></span></div>
+      <div id="duration" role="group" aria-label="今天有多少时间"></div>
       <p id="plan-progress"></p>
+      <div id="route" class="plan-route"></div>
       <div class="session-clock">
-        <span>六小时总计时 <strong id="session-time">0:00:00</strong></span>
+        <span>已用 <strong id="session-time">0:00:00</strong></span>
         <button type="button" id="session-toggle">开始计时</button>
       </div>
-      <div id="route" class="plan-route"></div>
+      <button type="button" id="open-records">今日复盘与历史答卷</button>
       <details class="study-tools">
-        <summary>题库与练习工具</summary>
+        <summary>单项练习与题库</summary>
         <nav id="tabs" aria-label="单项练习">
-          <button type="button" data-mode="learn">学逻辑链</button>
+          <button type="button" data-mode="learn">原链精读</button>
           <button type="button" data-mode="guide">按题眼选链</button>
           <button type="button" data-mode="cards">随机抽卡</button>
           <button type="button" data-mode="write">自由选题</button>
           <button type="button" data-mode="errors">错题回炉</button>
+          <button type="button" id="old-work" hidden>接着写旧版答卷</button>
         </nav>
         <p id="status"></p>
         <button type="button" id="replace-bank">更新本机题库</button>
       </details>
-    </section>
+    </aside>
     <input id="file" type="file" accept=".json,application/json" hidden>
-    <p id="notice" role="status" hidden></p>
-    <div id="mission-live" hidden>
-      <span id="mission-live-name"></span><strong id="mission-live-time"></strong>
-      <button type="button" id="mission-live-back">回到当前任务</button>
-    </div>
-    <section class="study-desk" aria-label="当前练习"><div id="panel"></div></section>
+    <section class="study-desk" aria-label="当前练习">
+      <div id="day-heading" hidden></div>
+      <div id="panel"></div>
+    </section>
   </main>
-  <footer>ICCI 617 / 811 · 140 分为训练目标，实际得分以考试为准。</footer>
+  <footer>练习保存在本机浏览器。140 分为训练目标，复述和论证由你对照材料自评。</footer>
 </body>
 </html>

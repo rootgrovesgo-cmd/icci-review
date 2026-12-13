@@ -70,6 +70,9 @@ function dataValid(d) {
         drill && [drill.trigger,drill.prompt,drill.subject,drill.task,drill.diagnosis,drill.mechanism,drill.transfer].every(str) &&
         Array.isArray(drill.headings) && drill.headings.length>0 && drill.headings.every(str));
   };
+  const industryValid=c=>c.industry===undefined||Boolean(c.industry&&
+    ['role','brief','question','decision','mechanism','evidence','limit','test','transfer','links']
+      .every(key=>str(c.industry[key])));
   const lessonValid = c => {
     if(c.lesson===undefined) return true;
     const {definition,scene,steps,recall,spoken}=c.lesson||{};
@@ -79,7 +82,7 @@ function dataValid(d) {
       recall.every(r=>r&&str(r.prompt)&&str(r.key));
   };
   return d && Array.isArray(d.cards) && d.cards.length===15 &&
-    d.cards.every(c=>c && [c.id,c.name,c.prompt,c.answer].every(str) && guideValid(c)&&lessonValid(c)) && unique(d.cards) &&
+    d.cards.every(c=>c && [c.id,c.name,c.prompt,c.answer].every(str) && guideValid(c)&&lessonValid(c)&&industryValid(c)) && unique(d.cards) &&
     Array.isArray(d.questions) && d.questions.length && d.questions.every(q=>q &&
       [q.id,q.group,q.subject,q.title,q.prompt,q.answer].every(str) &&
       Array.isArray(q.points) && q.points.length && q.points.every(str)) && unique(d.questions);
@@ -95,131 +98,45 @@ $('file').onchange=async event=>{
     for(const q of data.questions){
       const previous=oldQuestions.get(q.id);
       const attempt=state.attempts[q.id];
-      if(!previous||!attempt) continue;
-      for(const draft of [attempt,attempt.retry]){
+      if(!previous) continue;
+      const planned=Object.values(state.days||{}).flatMap(d=>Object.values(d.practice?.tasks||{}))
+        .filter(task=>task.question===q.id).map(task=>task.response);
+      for(const draft of [attempt,attempt?.retry,...planned]){
         if(!draft?.checked) continue;
         draft.checked=draft.checked.map(i=>q.points.indexOf(previous.points[i])).filter(i=>i>=0);
       }
     }
     showNotice('');
     update({data});
+    togglePlan(false);
   } catch {
     showNotice('这份文件无法导入。请选择随附的「ICCI-私有题库.json」。');
   }
   event.target.value='';
 };
-const planStages = [
-  ['0:00–1:00','学会 15 条原链','每条约 4 分钟。用一个场景理解三个词，然后合上复述。'],
-  ['1:00–2:00','打乱顺序再说一次','从题眼想起整条链，优先重练断过的地方。'],
-  ['2:00–4:00','用链回答 S 级押题','四个主题各 30 分钟，分别用 617 和 811 的问法练输出。'],
-  ['4:00–5:15','双科模考','限时写一道 617 论述和一道 811 方案，再对照采分点。'],
-  ['5:15–6:00','闭卷验收','打乱抽完 15 条链，再用两道题检查能否独立选链、展开。']
-];
-// Keep the overall stopwatch separate from timed writing exercises.
-const sessionClockKey='icci-studyformer-session-clock';
-function readSessionClock(){
-  try{return JSON.parse(localStorage.getItem(sessionClockKey))||{elapsed:0};}
-  catch{return {elapsed:0};}
-}
-let sessionClock=readSessionClock();
-function sessionElapsed(){
-  return sessionClock.elapsed+(sessionClock.started?Math.max(0,Date.now()-sessionClock.started):0);
-}
-function showSessionClock(){
-  const seconds=Math.floor(sessionElapsed()/1000);
-  const pad=n=>String(n).padStart(2,'0');
-  $('session-time').textContent=Math.floor(seconds/3600)+':'+pad(Math.floor(seconds/60)%60)+':'+pad(seconds%60);
-  $('session-toggle').textContent=sessionClock.started?'暂停总计时':seconds?'继续总计时':'开始总计时';
-}
-$('session-toggle').onclick=()=>{
-  if(sessionClock.started) sessionClock={elapsed:sessionElapsed()};
-  else sessionClock.started=Date.now();
-  try{localStorage.setItem(sessionClockKey,JSON.stringify(sessionClock));}
-  catch{showNotice('浏览器无法保存总计时。');}
-  showSessionClock();
-};
-window.addEventListener('storage',e=>{
-  if(e.key===sessionClockKey){sessionClock=readSessionClock();showSessionClock();}
-});
-setInterval(()=>{if(!$('plan-drawer').hidden) showSessionClock();},1000);
-function togglePlan(show,focus=false){
-  $('plan-drawer').hidden=!show;
-  document.querySelector('.study-desk').hidden=show;
-  $('plan-toggle').setAttribute('aria-expanded',String(show));
-  $('plan-toggle').textContent=show?'收起安排':'学习安排';
-  if(show){
-    showSessionClock();
-    $('plan-drawer').scrollIntoView({block:'start'});
-    if(focus) $('route').querySelector('button')?.focus({preventScroll:true});
-  }else if(focus) $('plan-toggle').focus();
-}
-function openPlanStage(index){
-  togglePlan(false);
-  leaveMissionExercise();
-  if(index<2) startLearningPhase(index===0?'first':'review');
-  else {
-    const next=[0,1,2,3].find(i=>!missionPhaseDone(i));
-    openMissionPhase(index===2?(next??0):index===3?4:5);
-  }
-  window.scrollTo(0,0);
-}
-$('plan-toggle').onclick=()=>togglePlan($('plan-drawer').hidden,true);
-document.addEventListener('keydown',event=>{
-  if(event.key==='Escape'&&!$('plan-drawer').hidden) togglePlan(false,true);
-});
-$('replace-bank').onclick=()=>$('file').click();
-$('tabs').onclick=event=>{
-  const mode=event.target.closest('button[data-mode]')?.dataset.mode;
-  if(!mode) return;
-  togglePlan(false);
-  leaveMissionExercise();
-  update({mode,retry:null,finalQuestion:null});
-  window.scrollTo(0,0);
-};
-function renderPlan(){
-  const cards=state.data.cards, qs=state.data.questions;
-  const progress=learningProgress(cards);
-  const submitted=qs.filter(q=>state.attempts[q.id]?.submitted).length;
-  $('plan-progress').textContent=`首次独立复述 ${progress.recalled}/${cards.length} 条 · 通过间隔复测 ${progress.familiar}/${cards.length} 条 · 已交卷 ${submitted} 道`;
-  const completed=[progress.attempted===cards.length,progress.familiar===cards.length,
-    [0,1,2,3].every(missionPhaseDone),missionPhaseDone(4),missionPhaseDone(5)];
-  const current=state.mode==='learn'?(state.learning?.phase==='review'?1:0):
-    state.mode==='mission'||missionWritingContext()?(state.phase<4?2:state.phase===4?3:4):-1;
-  const stops=planStages.map(([time,name,description],i)=>{
-    const stop=button(null,()=>openPlanStage(i),'route-stop');
-    const text=el('span',null,'route-name');
-    text.append(el('strong',name),el('small',description));
-    if(i===current) stop.setAttribute('aria-current','step');
-    stop.append(el('span',time,'route-time'),text);
-    if(completed[i]) stop.append(el('span','已练完','route-done'));
-    return stop;
-  });
-  $('route').replaceChildren(...stops);
-  for(const b of $('tabs').querySelectorAll('button[data-mode]')) b.setAttribute('aria-pressed',String(b.dataset.mode===state.mode));
-  const mocks=qs.filter(q=>q.round===1||q.round===2).length;
-  const predictions=qs.filter(q=>/^[SA]\d$/.test(q.group)).length;
-  $('status').textContent=`${cards.length} 条原链 · ${predictions} 道押题 · ${mocks} 道模考题 · 仅在本机保存`;
-}
 function render(){
   currentTick=null;
   const bank=Boolean(state.data);
+  if(bank) initStudyDay();
   document.body.dataset.mode=state.mode;
   document.body.dataset.hasBank=String(bank);
   $('plan-toggle').hidden=!bank;
   const p=$('panel');
   p.replaceChildren();
   if(!bank){
-    togglePlan(false);
+    $('plan-drawer').hidden=true;
     const welcome=el('section',null,'welcome-card');
-    welcome.append(el('h1','把 15 条逻辑链讲成自己的话'),
-      el('p','从第一条开始。每次读一个场景，合上讲一遍，再用考题验证。'));
+    welcome.append(el('h1','每天过一遍 15 条逻辑链'),
+      el('p','从题眼复述原链，用行业案例练判断，再拿 617、811 的题检验自己。'));
     welcome.append(button('选择本机题库',()=>$('file').click(),'primary welcome-import'),
       el('p','选择随附的「ICCI-私有题库.json」。题库与答案只保存在当前浏览器。','welcome-note'));
     p.append(welcome);
     return;
   }
   renderPlan();
-  if(state.mode==='learn') renderLearn(p);
+  if(state.mode==='daily') renderDaily(p);
+  else if(state.mode==='history') renderHistory(p);
+  else if(state.mode==='learn') renderLearn(p);
   else if(state.mode==='guide') renderGuide(p);
   else if(state.mode==='mission') renderMission(p);
   else if(state.mode==='cards') renderCards(p);
@@ -328,7 +245,12 @@ function renderWrite(p){
     (subjectFilter==='all'||q.subject===subjectFilter));
   if(scheduled){
     p.append(el('h2',scheduled.title),el('p',scheduled.description,'muted'));
-    if(scheduled.repeated) p.append(el('p','本轮为复练。这次的作答会单独保存。','muted'));
+    if(state.onPlan&&state.phase<4){
+      const prior=Object.values(daily().cases?.records||{}).find(item=>item.done&&item.gap!=='complete');
+      const criterion=caseCriteria.find(([k])=>k===prior?.gap);
+      if(criterion) p.append(el('p','这次留意「'+criterion[1]+'」 · '+criterion[2],'learn-check-example'));
+    }
+    if(scheduled.repeated) p.append(el('p','这道题练过了，今天的答卷会单独保存。','muted'));
   }else{
     p.append(el('h2','自由选题'),labeledSelect('从哪组题开始',phases.map(([title],i)=>[String(i),title]),String(state.phase),
       value=>update({phase:Number(value),retry:null,finalQuestion:null})),el('p',note,'muted'));
@@ -366,7 +288,9 @@ function renderWrite(p){
   const timer=scheduled?missionClock():countdown(q.id+(retry?'-retry':''),'开始计时',
     [['60 秒框架',1],['15 分钟段落',15],['35 分钟论述',35]]);
   if(!draft.submitted) p.append(timer.controls);
-  const textarea=field(p,'R1 · 闭卷作答',draft,'draft','先圈题眼，再写分论点、机制链和案例。');
+  const textarea=field(p,'闭卷作答',draft,'draft',q.subject==='617'?
+    '先写主链与分论点。挑一条说清原因、证据和成立条件。':
+    '先回应题问。写清谁做什么、为什么有效、怎样检验。');
   textarea.readOnly=Boolean(draft.submitted);
   const feedback=button('交卷并核对采分点',()=>{
     if(!textarea.value.trim()){textarea.setCustomValidity('先写一句提纲再交卷');textarea.reportValidity();return;}
@@ -375,6 +299,7 @@ function renderWrite(p){
     draft.timed=timer.freeze();
     if(scheduled) onMissionSubmitted();
     save();render();
+    document.querySelector('#panel .feedback')?.scrollIntoView({block:'start'});
   },'primary');
   if(!draft.submitted) p.append(feedback);
   else {
@@ -385,20 +310,25 @@ function renderWrite(p){
     q.points.forEach((point,i)=>{
       const label=el('label',null,'check'), input=el('input');
       input.type='checkbox';input.checked=checked.includes(i);
-      input.onchange=()=>{if(input.checked)checked.push(i);else checked.splice(checked.indexOf(i),1);if(checked.length<q.points.length)attempt.missed=true; save();refresh();};
+      input.onchange=()=>{if(input.checked)checked.push(i);else checked.splice(checked.indexOf(i),1);save();refresh();};
       label.append(input,el('span',point));box.append(label);
     });
     refresh();box.append(tally,outputCriteria(draft));
+    if(scheduled&&state.onPlan) addWritingReview(box,q,draft);
     const details=el('details');details.append(el('summary','展开机制、案例和参考论证'),el('p',q.answer,'reference'),sourceLink(q.source));box.append(details);
-    field(box,'R2 · 改写最薄弱的一段',draft,'r2','我的判断是什么？用哪项事实支持？因果机制是什么？在哪个条件下会失效？');
+    field(box,'改写最薄弱的一段',draft,'r2','我的判断是什么？用哪项事实支持？因果机制是什么？在哪个条件下会失效？');
     box.append(button(attempt.missed?'已在错题本 · 标为订正':'加入错题本',()=>{
-      if(attempt.missed&&!draft.r2?.trim()) {tally.textContent='先完成 R2 再标为订正。';return;}
+      if(attempt.missed&&!draft.r2?.trim()) {tally.textContent='先写下改后的一段，再标为订正。';return;}
       attempt.missed=!attempt.missed;save();render();
     }));
     p.append(box);
   }
   if(scheduled){
-    if(draft.submitted) p.append(button('继续本阶段',finishMissionWriting,'primary'));
+    if(draft.submitted) p.append(button('保存自评，继续',()=>{
+      if((draft.checked||[]).length<q.points.length&&!draft.r2?.trim()) attempt.missed=true;
+      finishMissionWriting();
+      window.scrollTo(0,0);
+    },'primary'));
     return;
   }
   const rotated=[...pool.slice(pool.indexOf(q)+1),...pool.slice(0,pool.indexOf(q)+1)];
@@ -450,7 +380,7 @@ function outputCriteria(draft){
   const section=el('section',null,'output-criteria');
   const title=el('h3');
   const checked=draft.criteria??=[];
-  const refresh=()=>{title.textContent='输出体检 · '+checked.length+'/4';};
+  const refresh=()=>{title.textContent='论证自评 · '+checked.length+'/4';};
   refresh();
   section.append(title,el('p','能在原答中指出对应句，再勾选。','muted'));
   for(const [key,text] of [

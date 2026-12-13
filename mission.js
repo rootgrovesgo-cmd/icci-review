@@ -19,11 +19,13 @@ const missions = [
 ];
 
 function missionData(){
-  return state.coursePractice ??= {tasks:{},selected:{},running:null,exercise:null};
+  if(state.onPlan) return daily().practice??={tasks:{},selected:{},running:null,exercise:null};
+  return state.coursePractice??={tasks:{},selected:{},running:null,exercise:null};
 }
 function missionTask(phase,index){
   const id=phase+':'+index;
-  return missionData().tasks[id] ??= {remaining:missions[phase][1][index][0]*60000};
+  const minutes=state.onPlan?dailyMinutes(daily(),phase,index):missions[phase][1][index][0];
+  return missionData().tasks[id]??={remaining:minutes*60000};
 }
 function missionPhaseDone(phase){
   return missions[phase][1].every((_,i)=>missionData().tasks[phase+':'+i]?.done);
@@ -66,8 +68,6 @@ function tickMission(){
   if(!state.data) return;
   const data=missionData();
   if(data.running&&remainingMission(data.tasks[data.running])===0) pauseMission();
-  const banner=$('mission-live');
-  if(banner) banner.hidden=true;
   const time=$('mission-time'), toggle=$('mission-toggle');
   if(!time||!toggle||!data.exercise) return;
   const record=data.tasks[data.exercise];
@@ -96,14 +96,15 @@ function missionClock(){
   }};
 }
 function leaveMissionExercise(){
-  if(!state.coursePractice) return;
   pauseMission();
   missionData().exercise=null;
   save();
 }
 function openMissionPhase(phase){
   leaveMissionExercise();
+  if(state.onPlan)daily().stage=stageForPhase(phase);
   update({phase,mode:'mission',retry:null});
+  window.scrollTo(0,0);
 }
 function phaseTitle(phase){
   if(phase>=4) return missions[phase][0];
@@ -123,6 +124,7 @@ function questionPool(phase,subject){
   return transfer.length?transfer:subjectQuestions;
 }
 function priorAttempt(q){
+  if(state.onPlan&&recentDays().some(d=>Object.values(d.practice?.tasks||{}).some(t=>t.question===q.id&&t.response?.submitted)))return true;
   const old=state.attempts[q.id];
   return Boolean(old?.submitted||old?.draft?.trim()||Object.values(missionData().tasks).some(t=>t.question===q.id));
 }
@@ -130,6 +132,14 @@ function chooseMissionQuestion(phase,index){
   const subject=missions[phase][1][index][4];
   let pool=questionPool(phase,subject);
   if(!pool.length) return null;
+  if(state.onPlan&&phase>=4){
+    const seenToday=Object.values(daily().practice.tasks).map(t=>t.question);
+    const different=pool.filter(q=>!seenToday.includes(q.id));
+    if(different.length)pool=different;
+    const last=recentDays().find(d=>d.practice?.tasks[phase+':'+index]?.question);
+    const lastId=last?.practice.tasks[phase+':'+index].question;
+    if(pool.length>1)pool=pool.filter(q=>q.id!==lastId);
+  }
   const fresh=pool.filter(q=>!priorAttempt(q));
   if(fresh.length) pool=fresh;
   if(phase===4){
@@ -170,7 +180,9 @@ function finishMissionWriting(){
   const tasks=missions[phase][1];
   const next=tasks.findIndex((_,i)=>!missionTask(phase,i).done);
   missionData().selected[phase]=next===-1?index:next;
+  if(state.onPlan)daily().stage=stageForPhase(phase);
   update({phase,mode:'mission',retry:null});
+  window.scrollTo(0,0);
 }
 function startMissionExercise(index){
   const phase=state.phase;
@@ -183,7 +195,7 @@ function startMissionExercise(index){
     const q=chooseMissionQuestion(phase,index);
     if(!q) return;
     record.repeated=priorAttempt(q);
-    record.independent=record.repeated;
+    record.independent=Boolean(state.onPlan||record.repeated);
     record.question=q.id;
   }
   data.exercise=id;
@@ -218,6 +230,7 @@ function renderExitRecall(panel,record){
         delete entry.draft;
       }
       record.done=false;
+      if(record.remaining>0)runMission(5,0);
       update({});
     }));
     return;
@@ -225,8 +238,8 @@ function renderExitRecall(panel,record){
   const card=state.data.cards.find(c=>c.id===id);
   const response=record.responses[id]??={};
   const pos=record.order.filter(id=>record.responses[id]?.pass!==undefined).length+1;
-  panel.append(el('p','闭卷验收 · '+pos+' / '+record.order.length,'eyebrow'),
-    el('h2','看到这个题眼，应该调用哪条链？'),el('p',card.prompt),missionClock().controls);
+  panel.append(el('p','闭卷验收 · '+pos+' / '+record.order.length,'muted'),
+    el('h2','看到这个题眼，应该调用哪条链？'),el('p',card.drills?.at(-1)?.prompt||card.prompt),missionClock().controls);
   if(!response.revealed){
     const input=field(panel,'写下三节点与一个连接',response,'draft','选哪条链？三个节点是什么？其中两步为什么相连？');
     panel.append(button('核对这一条',()=>{
@@ -292,7 +305,8 @@ function renderMockRewrite(panel,record){
 
 function renderMission(container){
   const phase=state.phase, index=currentMissionIndex();
-  const [,tasks]=missions[phase], [minutes,title,description,type,subject]=tasks[index];
+  const [,tasks]=missions[phase], [baseMinutes,title,description,type,subject]=tasks[index];
+  const minutes=state.onPlan?dailyMinutes(daily(),phase,index):baseMinutes;
   const data=missionData(), record=missionTask(phase,index);
   const panel=el('section');
   panel.id='mission';
@@ -302,10 +316,12 @@ function renderMission(container){
     if(type==='rewrite') renderMockRewrite(panel,record);
     return;
   }
-  panel.append(el('p',phase<4?'120–240 分钟 · 第 '+(phase+1)+' / 4 组':phase===4?'240–315 分钟':'315–360 分钟','eyebrow'),el('h2',phaseTitle(phase)));
+  if(phase<4)panel.append(el('p','S 级押题 · 第 '+(phase+1)+' / 4 组','muted'));
+  panel.append(el('h2',phaseTitle(phase)));
   const finished=missionPhaseDone(phase);
   if(finished){
     panel.append(el('p',phase===5?'15 条链已全部核对，自评可完整复述 '+recallPassCount(missionTask(5,0))+' 条。617、811 各有一份闭卷作答记录。':'本组的 '+tasks.length+' 项练习均已完成。'));
+    if(state.onPlan&&phase===5) panel.append(button('查看今日复盘',()=>showHistory(),'primary'));
     if(phase<5) panel.append(button(phase<3?'继续下一组押题':phase===3?'进入双科模考':'进入闭卷验收',()=>openMissionPhase(phase+1),'primary'));
   } else{
     const box=el('div',null,'mission-focus');
@@ -327,7 +343,7 @@ function renderMission(container){
     const item=button((task.done?'已完成 · ':'')+label,()=>startMissionExercise(i),'mission-task');
     if(sub&&!questionPool(phase,sub).length) item.disabled=true;
     if(tasks[i][3]==='rewrite'&&!submittedMocks().length) item.disabled=true;
-    item.append(el('small',mins+' 分钟'));
+    item.append(el('small',(state.onPlan?dailyMinutes(daily(),phase,i):mins)+' 分钟'));
     list.append(item);
   });
   details.append(list);panel.append(details);
@@ -340,4 +356,3 @@ function renderMission(container){
 }
 
 setInterval(tickMission,500);
-render();
