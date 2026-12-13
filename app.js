@@ -300,6 +300,7 @@ function renderWrite(p){
       update({});
     },'title-link'));
   }
+  expertCoachBefore(p,q,draft);
   const textarea=field(p,draft.assisted?'沿着改好的标题继续写':'闭卷作答',draft,'draft',q.subject==='617'?
     '先写主链与分论点。挑一条说清原因、证据和成立条件。':
     '先回应题问。写清谁做什么、为什么有效、怎样检验。');
@@ -317,6 +318,7 @@ function renderWrite(p){
   else {
     const box=el('div',null,'feedback');
     if(hasTitleLesson(q)) feedbackForHeadings(box,q,draft);
+    expertCoachFeedback(box,q,draft);
     box.append(el('h2','采分点自评'),el('p','只勾你的答案已经覆盖的要点。分值与采分点用于训练诊断。'));
     const tally=el('p');
     const checked=draft.checked??=[];
@@ -388,6 +390,45 @@ function countdown(key,startLabel,presets=[]){
   currentTick=tick;
   tick();
   return {controls,freeze};
+}
+
+
+function expertCoachBefore(parent,q,draft){
+  if(!q.coach||draft.submitted)return;
+  const section=el('details',null,'output-criteria');
+  section.open=!draft.draft;
+  section.append(el('summary','专家破题 · 先搭结构，不看答案'),
+    el('p','先用自己的话写，不提示正确模型。先识别题干任务，再选择模型和理论，最后写出机制。','muted'));
+  const prep=draft.expertPrep??={};
+  field(section,'① 命题任务（30秒）',prep,'task','题眼、限定对象、并列任务、必须独立回答的部分');
+  field(section,'② 选择原链与理论（30秒）',prep,'model','写原15模型编号＋主链；若问教材原始分类，写理论名称');
+  field(section,'③ 分论点与因果机制（90秒）',prep,'outline','用“对象＋机制动作＋结果”写标题，再挑一条写中间机制');
+  parent.append(section);
+}
+function expertCoachFeedback(parent,q,draft){
+  const c=q.coach;
+  if(!c)return;
+  const section=el('section',null,'output-criteria');
+  section.append(el('h2','行业专家式破题复盘'),el('p','原题资料与新增导练分开：下面的标题和示范段用于训练，不是官方唯一答案。','muted'));
+  const prep=draft.expertPrep||{};
+  const blocks=[['01｜命题人真正考什么',c.diagnosis],['02｜回到 Notion 原模型',c.models],['03｜如何组织可得分的小标题',(c.outline||[]).map((x,i)=>(i+1)+'、'+x).join('\n')],['04｜用机制写出专业段落',c.paragraph],['05｜形成个人学术判断',c.judgement],['06｜针对原卷失分纠正',c.fix],['07｜变式迁移',c.transfer]];
+  for(const [label,value] of blocks){
+    if(!value)continue;
+    const box=el('details');
+    box.open=label.startsWith('01')||label.startsWith('02');
+    box.append(el('summary',label),el('p',value,'reference'));
+    const prior=label.startsWith('01')?prep.task:label.startsWith('02')?prep.model:label.startsWith('03')?prep.outline:null;
+    if(prior)box.append(el('p','你刚才的作答：'+prior,'muted'));
+    section.append(box);
+  }
+  section.append(sourceLink(q.source));
+  const work=draft.expertRevision??={};
+  field(section,'R2｜重写一个学术标题',work,'title','不照抄参考标题；对象＋作用机制＋实际结果');
+  field(section,'R2｜补足真正的中间机制',work,'mechanism','原因→中间环节→结果；说明各环节为什么成立');
+  field(section,'R2｜用事实支撑自己的判断',work,'evidence','案例事实、对应机制、何时不成立；假设情境明确标注');
+  field(section,'R3｜换题复述',work,'transfer','根据变式题重新选择主链，并写一句新的专业论点');
+  section.append(el('p','判断标准：能解释因果、说明证据作用与边界，才算掌握。网站不进行语义评分；根据原题自评。','muted'));
+  parent.append(section);
 }
 
 function outputCriteria(draft){
