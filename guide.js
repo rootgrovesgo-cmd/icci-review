@@ -224,6 +224,7 @@ function renderGuide(panel){
     field(fields,'为这道题拟 2–3 个能直接上卷的小标题',attempt,'headings','每行写一个。先让标题回答题干，再安排前后关系。').readOnly=revealed;
     valid=()=>Boolean(attempt.headings?.trim());
     if(revealed){
+      guideTitleNotes(feedback,card,drill,attempt);
       const list=el('ol',null,'coach-target-headings');
       drill.headings.forEach(heading=>list.append(el('li',heading)));
       feedback.append(el('h4','这道题的标题骨架'),list);
@@ -233,6 +234,7 @@ function renderGuide(panel){
       feedback.append(original);
     }
   } else if(stage===2){
+    if(attempt.betterHeading?.trim())fields.append(el('p','沿着你改好的标题展开 · '+attempt.betterHeading,'title-set-note'));
     field(fields,'挑一个标题，写一段“论点 → 中间机制 → 证据 → 边界”',attempt,'paragraph','说清是谁在什么条件下做了什么，为什么会带来题干中的结果。').readOnly=revealed;
     valid=()=>Boolean(attempt.paragraph?.trim());
     if(revealed){

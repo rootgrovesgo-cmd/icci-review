@@ -210,6 +210,7 @@ function renderPlan(){
   $('day-date').textContent=new Date(d.date+'T12:00:00').toLocaleDateString('zh-CN',{month:'long',day:'numeric'});
   $('plan-toggle').hidden=wideLayout.matches;
   $('old-work').hidden=!state.oldExercise;
+  $('open-titles').setAttribute('aria-pressed',String(state.mode==='titles'));
   const isOpen=$('plan-toggle').getAttribute('aria-expanded')==='true';
   togglePlan(isOpen);
   const header=$('day-heading');
@@ -315,6 +316,7 @@ function renderHistory(panel){
     grid.append(line);
   }
   panel.append(grid);
+  archiveTitles(panel,d);
   renderCaseHistory(panel,d);
   const drafts=Object.values(tasks).filter(t=>t.response?.draft?.trim());
   if(drafts.length) panel.append(el('h3','我的答卷'));
@@ -326,6 +328,7 @@ function renderHistory(panel){
     detail.append(el('summary',q.subject+' · '+q.title+(response.submitted?'':' · 草稿')),el('p',q.prompt),
       el('p',response.draft,'reference'));
     if(response.r2)detail.append(el('strong','改写'),el('p',response.r2,'reference'));
+    if(response.assisted)detail.append(el('p','经标题精修后展开。','muted'));
     if(response.submitted)detail.append(el('p','已勾选 '+(response.checked?.length||0)+' / '+q.points.length+' 个采分点。'));
     panel.append(detail);
   }
@@ -346,3 +349,4 @@ document.addEventListener('visibilitychange',checkStudyDate);
 window.addEventListener('pageshow',checkStudyDate);
 setInterval(checkStudyDate,1000);
 render();
+handleTitleLink();

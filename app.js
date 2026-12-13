@@ -85,6 +85,7 @@ function dataValid(d) {
     d.cards.every(c=>c && [c.id,c.name,c.prompt,c.answer].every(str) && guideValid(c)&&lessonValid(c)&&industryValid(c)) && unique(d.cards) &&
     Array.isArray(d.questions) && d.questions.length && d.questions.every(q=>q &&
       [q.id,q.group,q.subject,q.title,q.prompt,q.answer].every(str) &&
+      (q.headingLesson===undefined||hasTitleLesson(q)) &&
       Array.isArray(q.points) && q.points.length && q.points.every(str)) && unique(d.questions);
 }
 $('file').onchange=async event=>{
@@ -109,6 +110,7 @@ $('file').onchange=async event=>{
     showNotice('');
     update({data});
     togglePlan(false);
+    handleTitleLink();
   } catch {
     showNotice('这份文件无法导入。请选择随附的「ICCI-私有题库.json」。');
   }
@@ -135,6 +137,7 @@ function render(){
   }
   renderPlan();
   if(state.mode==='daily') renderDaily(p);
+  else if(state.mode==='titles') renderTitles(p);
   else if(state.mode==='history') renderHistory(p);
   else if(state.mode==='learn') renderLearn(p);
   else if(state.mode==='guide') renderGuide(p);
@@ -244,8 +247,10 @@ function renderWrite(p){
   const pool=eligible.filter(q=>(roundFilter==='all'||String(q.round)===roundFilter)&&
     (subjectFilter==='all'||q.subject===subjectFilter));
   if(scheduled){
-    p.append(el('h2',scheduled.title),el('p',scheduled.description,'muted'));
-    if(state.onPlan&&state.phase<4){
+    if(state.phase>=4||scheduled.draft.draft||!hasTitleLesson(scheduled.q)){
+      p.append(el('h2',scheduled.title),el('p',scheduled.description,'muted'));
+    }
+    if(state.onPlan&&state.phase<4&&scheduled.draft.draft&&!scheduled.draft.submitted){
       const prior=Object.values(daily().cases?.records||{}).find(item=>item.done&&item.gap!=='complete');
       const criterion=caseCriteria.find(([k])=>k===prior?.gap);
       if(criterion) p.append(el('p','这次留意「'+criterion[1]+'」 · '+criterion[2],'learn-check-example'));
@@ -288,7 +293,14 @@ function renderWrite(p){
   const timer=scheduled?missionClock():countdown(q.id+(retry?'-retry':''),'开始计时',
     [['60 秒框架',1],['15 分钟段落',15],['35 分钟论述',35]]);
   if(!draft.submitted) p.append(timer.controls);
-  const textarea=field(p,'闭卷作答',draft,'draft',q.subject==='617'?
+  if(practiceWithQuestion(p,q,draft,scheduled))return;
+  if(!scheduled&&!draft.submitted&&hasTitleLesson(q)){
+    p.append(button('先练本题小标题',()=>{
+      draft.openHeadlines=true;
+      update({});
+    },'title-link'));
+  }
+  const textarea=field(p,draft.assisted?'沿着改好的标题继续写':'闭卷作答',draft,'draft',q.subject==='617'?
     '先写主链与分论点。挑一条说清原因、证据和成立条件。':
     '先回应题问。写清谁做什么、为什么有效、怎样检验。');
   textarea.readOnly=Boolean(draft.submitted);
@@ -303,7 +315,9 @@ function renderWrite(p){
   },'primary');
   if(!draft.submitted) p.append(feedback);
   else {
-    const box=el('div',null,'feedback');box.append(el('h2','采分点自评'),el('p','只勾你的答案已经覆盖的要点。分值与采分点用于训练诊断。'));
+    const box=el('div',null,'feedback');
+    if(hasTitleLesson(q)) feedbackForHeadings(box,q,draft);
+    box.append(el('h2','采分点自评'),el('p','只勾你的答案已经覆盖的要点。分值与采分点用于训练诊断。'));
     const tally=el('p');
     const checked=draft.checked??=[];
     const refresh=()=>{tally.textContent='已覆盖 '+checked.length+' / '+q.points.length+' 项';};
@@ -404,4 +418,4 @@ function outputCriteria(draft){
 }
 
 let currentTick;
-setInterval(()=>{if(state.mode==='write'||state.mode==='cards')currentTick?.();},250);
+setInterval(()=>{if(state.mode==='write'||state.mode==='cards'||state.mode==='titles')currentTick?.();},250);
