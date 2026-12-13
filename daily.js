@@ -348,5 +348,10 @@ function checkStudyDate(){
 document.addEventListener('visibilitychange',checkStudyDate);
 window.addEventListener('pageshow',checkStudyDate);
 setInterval(checkStudyDate,1000);
+if(!state.data&&dataValid(window.ICCI_BUILTIN_BANK)){
+  state.data=window.ICCI_BUILTIN_BANK;
+  state.mode='daily';
+  save();
+}
 render();
 handleTitleLink();
