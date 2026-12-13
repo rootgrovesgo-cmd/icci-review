@@ -265,8 +265,8 @@ function renderTargetCoach(parent,q,draft){
   const prompts=[
     ['题干触发词','写出你认为决定答案结构的任务词、对象词和限定词。','不要把整个题干抄下来。','题眼核对',data.words.join(' ｜ ')],
     ['答题任务与模型','写清题干分成几个任务，各调用什么主模型、辅助模型和理论。','用自己的话写，不要机械套链。','靶向任务与理论',data.task+'\n理论：'+data.theory+'\n'+(q.coach?.models||'')],
-    ['可得分关键词','闭卷写4–6个概念与机制词。','用能解释过程的词，而不是“促进、赋能、提升”。','采分词核对',data.keywords.join(' ｜ ')],
-    ['前沿关联','选择一个研究议题或行业矛盾，解释它为什么与本题有关。','写出“前沿问题→机制→判断”，经典概念题不硬加热点。','前沿如何迁移',data.frontier],
+    ['可得分关键词','闭卷写4–6个概念与机制词，再用箭头或分类连接。','写出每个词的功能：定义、机制、结果或边界。','采分词核对',data.keywords.join(' ｜ ')],
+    ['前沿关联','选择一个研究议题或行业矛盾，解释它为什么与本题有关。','写出“前沿事实或议题→相关机制→我的判断→证据边界”，经典概念题不硬加热点。','前沿如何迁移',data.frontier],
     ['专业输出','完成一个学术标题及三至五句机制论证。','论点→中间机制→证据/应用→边界；不虚构证据。','本题迁移任务',data.exercise]
   ];
   const [title,label,placeholder,answerTitle,answer]=prompts[index];
@@ -281,6 +281,19 @@ function renderTargetCoach(parent,q,draft){
   }else{
     const feedback=el('div',null,'learn-compare');
     coachText(feedback,answerTitle,answer);
+    if((index===0||index===1)&&data.split) coachText(feedback,'题眼如何决定一级标题',data.split);
+    if(index===2&&data.keywordRoles?.length){
+      const table=el('div',null,'coach-point');
+      table.append(el('h4','不是背词：每个关键词在论证中负责什么'));
+      for(const [word,meaning] of data.keywordRoles){
+        const line=el('p',null,'reference');
+        line.append(el('strong',word+'：'),document.createTextNode(meaning));
+        table.append(line);
+      }
+      feedback.append(table);
+      coachText(feedback,'把关键词连成答题逻辑',data.logic);
+    }
+    if(index===3) coachText(feedback,'证据怎样转化成论点，哪里不能过度推断',data.sourceUse);
     if(index===3&&data.refs.length){
       feedback.append(el('p','可核实的公开来源（点开原文；区分前沿议题和经典基础）：','muted'));
       for(const [name,url] of data.refs){
@@ -289,6 +302,8 @@ function renderTargetCoach(parent,q,draft){
       }
     }
     if(index===4){
+      coachText(feedback,'关键词 → 机制 → 专业表达示范',data.expression);
+      coachText(feedback,'本题可复述的逻辑链',data.logic);
       coachText(feedback,'专业论证对照',q.coach?.paragraph);
       coachText(feedback,'可迁移的独立判断',q.coach?.judgement);
       const btn=button('带着我的表达进入正式答题',()=>{
