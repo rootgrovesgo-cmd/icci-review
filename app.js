@@ -249,6 +249,68 @@ function appendModelBridge(p){
   const panel=id&&modelBridgePanel(id,true);
   if(panel)p.append(panel);
 }
+
+function renderTargetCoach(parent,q,draft){
+  const data=window.ICCI_TARGET_COACH?.[q.id];
+  if(!data)return;
+  const work=draft.targetCoach??={};
+  const panel=el('section',null,'output-criteria');
+  panel.append(el('h2','靶向破题 · 五层训练'),el('p','先识别题目要求，再找采分词与前沿理论。不是先背参考答案。','muted'));
+  const stages=['圈题眼','定任务与选链','提取采分词','链接前沿','完成专业表达'];
+  const index=Math.min(4,Math.max(0,work.stage||0));
+  const nav=el('div',null,'row');
+  stages.forEach((label,i)=>{const b=button((i+1)+' '+label,()=>{work.stage=i;save();render();});b.setAttribute('aria-pressed',String(i===index));nav.append(b);});
+  panel.append(nav);
+  const reveal=Boolean(work.revealed?.[index]);
+  const prompts=[
+    ['题干触发词','写出你认为决定答案结构的任务词、对象词和限定词。','不要把整个题干抄下来。','题眼核对',data.words.join(' ｜ ')],
+    ['答题任务与模型','写清题干分成几个任务，各调用什么主模型、辅助模型和理论。','用自己的话写，不要机械套链。','靶向任务与理论',data.task+'\n理论：'+data.theory+'\n'+(q.coach?.models||'')],
+    ['可得分关键词','闭卷写4–6个概念与机制词。','用能解释过程的词，而不是“促进、赋能、提升”。','采分词核对',data.keywords.join(' ｜ ')],
+    ['前沿关联','选择一个研究议题或行业矛盾，解释它为什么与本题有关。','写出“前沿问题→机制→判断”，经典概念题不硬加热点。','前沿如何迁移',data.frontier],
+    ['专业输出','完成一个学术标题及三至五句机制论证。','论点→中间机制→证据/应用→边界；不虚构证据。','本题迁移任务',data.exercise]
+  ];
+  const [title,label,placeholder,answerTitle,answer]=prompts[index];
+  panel.append(el('h3',(index+1)+' / 5 · '+title));
+  const entry=field(panel,label,work,'stage'+index,placeholder);
+  if(!reveal){
+    const check=button('核对这一步',()=>{
+      if(!entry.value.trim()){entry.setCustomValidity('先写下自己的判断，再核对。');entry.reportValidity();return;}
+      (work.revealed??={})[index]=true;save();render();
+    },'primary');
+    panel.append(check);
+  }else{
+    const feedback=el('div',null,'learn-compare');
+    coachText(feedback,answerTitle,answer);
+    if(index===3&&data.refs.length){
+      feedback.append(el('p','可核实的公开来源（点开原文；区分前沿议题和经典基础）：','muted'));
+      for(const [name,url] of data.refs){
+        const a=el('a',name);a.href=url;a.target='_blank';a.rel='noreferrer noopener';
+        feedback.append(row(a));
+      }
+    }
+    if(index===4){
+      coachText(feedback,'专业论证对照',q.coach?.paragraph);
+      coachText(feedback,'可迁移的独立判断',q.coach?.judgement);
+      const btn=button('带着我的表达进入正式答题',()=>{
+        if(!draft.submitted){
+          const paragraph=work.stage4?.trim();
+          if(paragraph&&!draft.draft?.includes(paragraph)){
+            draft.draft=(draft.draft?.trim()?draft.draft+'\n\n':'')+paragraph;
+            draft.assisted=true;
+          }
+          save();render();
+        }
+        document.getElementById('main-answer-field')?.focus();
+        document.getElementById('main-answer-field')?.scrollIntoView({block:'center'});
+      },'primary');
+      feedback.append(btn);
+    }else feedback.append(button('下一层 · '+stages[index+1],()=>{work.stage=index+1;save();render();},'primary'));
+    panel.append(feedback);
+  }
+  panel.append(el('p','已核对 '+Object.values(work.revealed||{}).filter(Boolean).length+' / 5 层；练习与正式答卷均保存在本机。','muted'));
+  parent.append(panel);
+}
+
 function linkedAnswerGuide(parent,q,draft){
   const ids=linkedModelIds(q);
   const context=state.linkedPractice;
@@ -437,6 +499,7 @@ function renderWrite(p){
   const timer=scheduled?missionClock():countdown(q.id+(retry?'-retry':''),'开始计时',
     [['60 秒框架',1],['15 分钟段落',15],['35 分钟论述',35]]);
   if(!draft.submitted) p.append(timer.controls);
+  renderTargetCoach(p,q,draft);
   linkedAnswerGuide(p,q,draft);
   if(practiceWithQuestion(p,q,draft,scheduled))return;
   if(!scheduled&&!draft.submitted&&hasTitleLesson(q)){
@@ -449,6 +512,7 @@ function renderWrite(p){
   const textarea=field(p,draft.assisted?'沿着改好的标题继续写':'闭卷作答',draft,'draft',q.subject==='617'?
     '先写主链与分论点。挑一条说清原因、证据和成立条件。':
     '先回应题问。写清谁做什么、为什么有效、怎样检验。');
+  textarea.id='main-answer-field';
   textarea.readOnly=Boolean(draft.submitted);
   const feedback=button('交卷并核对采分点',()=>{
     if(!textarea.value.trim()){textarea.setCustomValidity('先写一句提纲再交卷');textarea.reportValidity();return;}
