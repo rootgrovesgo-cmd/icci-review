@@ -139,14 +139,158 @@ function render(){
   if(state.mode==='daily') renderDaily(p);
   else if(state.mode==='titles') renderTitles(p);
   else if(state.mode==='history') renderHistory(p);
+  else if(state.mode==='bridge') renderModelQuestionMap(p);
   else if(state.mode==='learn') renderLearn(p);
   else if(state.mode==='guide') renderGuide(p);
   else if(state.mode==='mission') renderMission(p);
   else if(state.mode==='cards') renderCards(p);
   else if(state.mode==='errors') renderErrors(p);
   else renderWrite(p);
+  appendModelBridge(p);
   tickMission();
 }
+
+function linkedModelIds(q){
+  if(!q)return [];
+  const raw=q.coach?.models;
+  if(typeof raw==='string')return [...new Set([...raw.matchAll(/(?:^|\n)(\d{2})(?=\s)/g)].map(m=>m[1]))];
+  if(Array.isArray(q.modelIds))return q.modelIds.map(x=>String(x).padStart(2,'0'));
+  return [];
+}
+function linkedQuestions(cardId){
+  return state.data.questions.filter(q=>linkedModelIds(q).includes(cardId))
+    .sort((a,b)=>Number(linkedModelIds(b)[0]===cardId)-Number(linkedModelIds(a)[0]===cardId)||
+      Number(/^S/.test(b.group))-Number(/^S/.test(a.group))||b.score-a.score);
+}
+function activeBridgeCard(){
+  if(state.mode==='daily'){
+    const d=daily();
+    if(d.stage==='cases')return d.cases?.current||d.cases?.order?.find(id=>!d.cases?.records?.[id]?.done);
+    const session=d[d.stage==='review'?'review':'round'];
+    if(session?.drafts?.[session.queue?.[0]]?.view==='recall')return null;
+    return session?.queue?.[0];
+  }
+  if(state.mode==='learn')return state.learning?.summary||state.learning?.view==='recall'?null:state.learning?.id||lessonOrder()[0];
+  if(state.mode==='guide')return state.guide?.id||guideOrder[0];
+  if(state.mode==='cards')return state.attempts['card'+state.selection.card]?.revealed?state.selection.card:null;
+  return null;
+}
+function openModelQuestion(cardId,qid){
+  const q=state.data.questions.find(x=>x.id===qid);
+  if(!q)return;
+  const phase=q.round||q.group==='模考'?4:/^S[1-4]$/.test(q.group)?Number(q.group.slice(1))-1:5;
+  const back=state.linkedPractice?.back||{mode:state.mode,onPlan:state.onPlan,phase:state.phase};
+  leaveMissionExercise();
+  state.onPlan=false;
+  leaveMissionExercise();
+  state.selection.mockRound='all';
+  state.selection.mockSubject='all';
+  state.selection['phase'+phase]=qid;
+  togglePlan(false);
+  update({mode:'write',phase,retry:null,finalQuestion:null,linkedPractice:{cardId,qid,back}});
+  window.scrollTo(0,0);
+}
+function leaveModelQuestion(){
+  const back=state.linkedPractice?.back||{mode:'bridge',onPlan:false,phase:state.phase};
+  update({...back,linkedPractice:null,retry:null,finalQuestion:null});
+  window.scrollTo(0,0);
+}
+function showModelQuestionMap(id){
+  leaveMissionExercise();
+  state.bridgeCard=id||state.bridgeCard||'05';
+  togglePlan(false);
+  update({mode:'bridge',onPlan:false,linkedPractice:null});
+  window.scrollTo(0,0);
+}
+function modelBridgePanel(cardId,compact=false){
+  const card=state.data.cards.find(c=>c.id===cardId);
+  if(!card)return null;
+  const qs=linkedQuestions(cardId);
+  const section=el('section',null,'output-criteria');
+  section.append(el('h3',compact?'把这条逻辑变成考场答案':'模型 '+card.id+' · '+modelTitle(card)),
+    el('p',(card.notion?.chain||card.answer)+' · '+qs.length+' 道对应题','learn-check-example'));
+  if(!qs.length){
+    section.append(el('p','当前题库没有这条链的显式题目关联，请通过模型答题地图选择其他链。','muted'));
+    return section;
+  }
+  const groups=[['S级押题',q=>/^S/.test(q.group)],['模考一',q=>q.round===1],['模考二',q=>q.round===2],['A级迁移',q=>/^A/.test(q.group)]];
+  for(const [title,filter] of groups){
+    const list=qs.filter(filter);
+    if(!list.length)continue;
+    const detail=el('details');
+    detail.open=!compact||title==='S级押题'||(!qs.some(x=>/^S/.test(x.group))&&title==='模考一');
+    detail.append(el('summary',title+' · '+list.length+'题'));
+    for(const q of list){
+      const box=el('div',null,'coach-point');
+      const role=linkedModelIds(q)[0]===cardId?'主链':'辅助链';
+      box.append(el('p',q.subject+' · '+(q.score||'')+'分 · '+role+' · '+q.title,'muted'));
+      if(!compact)box.append(el('p',q.prompt));
+      box.append(button('直接破题并作答',()=>openModelQuestion(cardId,q.id),'primary'));
+      detail.append(box);
+    }
+    section.append(detail);
+  }
+  return section;
+}
+function renderModelQuestionMap(p){
+  p.append(el('h2','15模型 × 答题地图'),el('p','选一条原链，直接练它对应的617、811押题和两轮模考。无需先刷完15条卡。'));
+  const cards=state.data.cards;
+  const id=cards.some(c=>c.id===state.bridgeCard)?state.bridgeCard:cards[0].id;
+  p.append(labeledSelect('选择原模型',cards.map(c=>[c.id,c.id+' '+modelTitle(c)+'（'+linkedQuestions(c.id).length+'题）']),id,value=>{state.bridgeCard=value;update({});}));
+  const panel=modelBridgePanel(id);
+  if(panel)p.append(panel);
+}
+function appendModelBridge(p){
+  if(state.mode==='write'||state.mode==='bridge')return;
+  const id=activeBridgeCard();
+  const nav=el('div',null,'learn-toolbar');
+  nav.append(button('15模型 × 答题地图',()=>showModelQuestionMap(id),'primary'));
+  p.prepend(nav);
+  const panel=id&&modelBridgePanel(id,true);
+  if(panel)p.append(panel);
+}
+function linkedAnswerGuide(parent,q,draft){
+  const ids=linkedModelIds(q);
+  const context=state.linkedPractice;
+  if(!ids.length)return;
+  const section=el('section',null,'output-criteria');
+  if(context){
+    section.append(button('返回原模型与学习进度',leaveModelQuestion));
+  }
+  section.append(el('h3','同一道题：从原链到答案'));
+  const detail=el('details');
+  detail.open=Boolean(context)&&!draft.draft&&!draft.submitted;
+  detail.append(el('summary','破题导练：题眼 → 主链/辅链 → 分论点 → 正文'));
+  const c=q.coach||{};
+  coachText(detail,'1. 题干任务与易错边界',c.diagnosis);
+  for(const [i,id] of ids.entries()){
+    const card=state.data.cards.find(x=>x.id===id);
+    if(!card)continue;
+    const points=(card.notion?.points||[]).map(p=>p.heading+'：'+p.chain).join('\n');
+    coachText(detail,(i===0?'2. 主链 ':'辅助链 ')+id+' '+modelTitle(card),card.notion?.chain||card.answer);
+    if(points){
+      const d=el('details');d.append(el('summary','展开这条原链的分论点和机制'),el('p',points,'reference'));detail.append(d);
+    }
+  }
+  coachText(detail,'3. 按本题重新组织标题（不是照搬模型）',(c.outline||q.points||[]).map((x,i)=>(i+1)+'、'+x).join('\n'));
+  coachText(detail,'4. 行业论证示范：机制＋事实＋解释',c.paragraph);
+  coachText(detail,'5. 专家判断与适用边界',c.judgement);
+  coachText(detail,'6. 换题应用',c.transfer);
+  if(!draft.submitted){
+    const btn=button('用这些分论点生成我的作答骨架',()=>{
+      const template=(c.outline||q.points||[]).map((x,i)=>(i+1)+'、'+x+'\n机制：\n证据：\n判断与边界：').join('\n\n');
+      if(draft.draft?.trim()&&!window.confirm('保留你已有的作答，并在末尾添加框架？'))return;
+      draft.draft=(draft.draft?.trim()?draft.draft+'\n\n':'')+template;
+      draft.assisted=true;
+      save();render();
+      document.querySelector('#panel textarea')?.focus();
+    });
+    detail.append(btn);
+  }
+  section.append(detail);
+  parent.append(section);
+}
+
 function renderCards(p){
   const {cards}=state.data;
   function priority(card){
@@ -293,6 +437,7 @@ function renderWrite(p){
   const timer=scheduled?missionClock():countdown(q.id+(retry?'-retry':''),'开始计时',
     [['60 秒框架',1],['15 分钟段落',15],['35 分钟论述',35]]);
   if(!draft.submitted) p.append(timer.controls);
+  linkedAnswerGuide(p,q,draft);
   if(practiceWithQuestion(p,q,draft,scheduled))return;
   if(!scheduled&&!draft.submitted&&hasTitleLesson(q)){
     p.append(button('先练本题小标题',()=>{
@@ -350,6 +495,11 @@ function renderWrite(p){
   const rotated=[...pool.slice(pool.indexOf(q)+1),...pool.slice(0,pool.indexOf(q)+1)];
   const next=rotated.find(x=>x.subject!==q.subject&&!state.attempts[x.id]?.submitted) ||
     rotated.find(x=>!state.attempts[x.id]?.submitted) || rotated.find(x=>x.subject!==q.subject) || rotated[0];
+  if(state.linkedPractice){
+    const related=linkedQuestions(state.linkedPractice.cardId).filter(x=>x.id!==q.id);
+    const other=related.find(x=>x.subject!==q.subject&&!state.attempts[x.id]?.submitted)||related[0];
+    if(other)p.append(button('同一模型换题：'+other.subject+' · '+other.title,()=>openModelQuestion(state.linkedPractice.cardId,other.id),'primary'));
+  }
   p.append(row(
     button('换题 / 交错练',()=>{state.selection[phaseKey]=next?.id; update({retry:null,finalQuestion:null});}),
     button('查看学习安排',()=>togglePlan(true,true))
