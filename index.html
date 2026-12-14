@@ -1,66 +1,38 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#f6f7f3">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <title>StudyFormer · ICCI 每日训练</title>
-  <link rel="stylesheet" href="./style.css?v=a3f77e42fe">
-  <script defer src="./builtin-bank.js?v=49f4c1ec"></script>
-  <script defer src="./target-coach.js?v=865898a2b6"></script>
-  <script defer src="./app.js?v=ac5218e732"></script>
-  <script defer src="./guide.js?v=2332663a72"></script>
-  <script defer src="./learn.js?v=dbf6047098"></script>
-  <script defer src="./mission.js?v=5d831f7053"></script>
-  <script defer src="./round.js?v=e201f1a04e"></script>
-  <script defer src="./cases.js?v=63333a6731"></script>
-  <script defer src="./headline-checks.js?v=b379c56edd"></script>
-  <script defer src="./headings.js?v=fedf90e25f"></script>
-  <script defer src="./daily.js?v=2402189525"></script>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f2f4ed">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>StudyFormer｜ICCI 备考</title>
+<link rel="stylesheet" href="./home.css?v=1">
 </head>
 <body>
-  <header class="app-header">
-    <div class="mast">
-      <div class="app-brand"><strong>StudyFormer</strong><span>ICCI 617 / 811</span></div>
-      <a class="sprint-link" href="./originals.html">Notion 原文训练</a>
-      <a class="sprint-link" href="./sprint.html?v=18">18:00 前｜标题冲刺</a>
-      <button id="plan-toggle" type="button" aria-controls="plan-drawer" aria-expanded="false" hidden>今日安排</button>
-    </div>
-  </header>
-  <main class="workspace">
-    <p id="notice" role="status" hidden></p>
-    <aside id="plan-drawer" class="plan-drawer" aria-labelledby="plan-title" hidden>
-      <div class="plan-heading"><h2 id="plan-title">今日训练</h2><span id="day-date"></span></div>
-      <div id="duration" role="group" aria-label="今天有多少时间"></div>
-      <p id="plan-progress"></p>
-      <div id="route" class="plan-route"></div>
-      <div class="session-clock">
-        <span>已用 <strong id="session-time">0:00:00</strong></span>
-        <button type="button" id="session-toggle">开始计时</button>
-      </div>
-      <button type="button" id="open-titles">小标题精修</button>
-      <button type="button" id="open-records">今日复盘与历史答卷</button>
-      <details class="study-tools">
-        <summary>单项练习与题库</summary>
-        <nav id="tabs" aria-label="单项练习">
-          <button type="button" data-mode="learn">原链精读</button>
-          <button type="button" data-mode="guide">按题眼选链</button>
-          <button type="button" data-mode="cards">随机抽卡</button>
-          <button type="button" data-mode="write">自由选题</button>
-          <button type="button" data-mode="errors">错题回炉</button>
-          <button type="button" id="old-work" hidden>接着写旧版答卷</button>
-        </nav>
-        <p id="status"></p>
-        <button type="button" id="replace-bank">更新本机题库</button>
-      </details>
-    </aside>
-    <input id="file" type="file" accept=".json,application/json" hidden>
-    <section class="study-desk" aria-label="当前练习">
-      <div id="day-heading" hidden></div>
-      <div id="panel"></div>
-    </section>
-  </main>
-  <footer>练习保存在本机浏览器。140 分为训练目标，复述和论证由你对照材料自评。</footer>
-</body>
-</html>
+<header class="mast"><strong>StudyFormer</strong><span>ICCI 617 / 811</span></header>
+<main>
+<section aria-labelledby="main-title" class="intro">
+<p class="label">考前训练</p>
+<h1 id="main-title">先记标题，<br class="mobile-break">再闭卷输出。</h1>
+<p>读原文 → 盖住默写小标题 → 选一段写出机制和案例。</p>
+</section>
+<nav class="route" aria-label="核心训练入口">
+<a class="card primary" href="./originals.html">
+<div class="top"><span class="label">01 · 背诵</span><span class="arrow" aria-hidden="true">↗</span></div>
+<h2>Notion 原文训练</h2>
+<p>15 个原文条目。原题、小标题、完整标答和结尾都保留。</p>
+<span class="note">看全文 · 只背标题 · 闭卷默写</span>
+</a>
+<a class="card" href="./sprint.html?v=18">
+<div class="top"><span class="label">02 · 输出</span><span class="arrow" aria-hidden="true">↗</span></div>
+<h2>18:00 前冲刺</h2>
+<p>先练 S 级，再过原链和两轮模考。按任务输出，不从头刷题库。</p>
+<span class="note">计时 · R1 作答 · R2 重写</span>
+</a>
+</nav>
+<section class="secondary">
+<div><h2>日常练习工具</h2><p>15 条原链、自由选题、错题和历史答卷都在这里。</p></div>
+<a href="./practice.html">进入练习工具 <span aria-hidden="true">→</span></a>
+</section>
+</main>
+<footer>草稿仍保存在原浏览器。Notion 原文需从专属链接首次解锁。</footer>
+</body></html>

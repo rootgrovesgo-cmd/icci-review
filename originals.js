@@ -25,6 +25,9 @@
  let saved={};
  try{saved=JSON.parse(localStorage.getItem(draftKey))||{};}catch{}
  let d=0,i=0,m='full',show=false;
+ try{const p=JSON.parse(sessionStorage.getItem('icci-originals-position-v1')||'null');
+ if(p&&docs[p.d]?.items[p.i]){d=p.d;i=p.i;}
+ }catch{}
  const md=txt=>txt.replace(/^(#{1,5}) (.+)$/gm,(_,h,t)=>'<h'+Math.min(6,h.length+1)+'>'+t+'</h'+Math.min(6,h.length+1)+'>').replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>').replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g,(_,t,u)=>'<a href="'+u.replace(/"/g,'&quot;')+'">'+t+'</a>');
  const parser=new DOMParser();
  const legal=new Set(['P','SPAN','DIV','STRONG','B','EM','I','UL','OL','LI','H1','H2','H3','H4','H5','H6','BR','HR','A','TABLE','TR','TD','TH','TBODY','THEAD','BLOCKQUOTE','S','DEL','U','CODE','SUP','SUB','MARK']);
@@ -70,8 +73,18 @@
   $('sources').replaceChildren(...docs.map((x,j)=>btn(j?'论坛押题原文（6 母题）':'听记押题原文（S1 / S2 / A+）',()=>{d=j;i=0;m='full';show=false;render();},j===d)));
   const box=$('study');box.hidden=false;
   const doc=docs[d], q=doc.items[i], id=d+':'+i;
-  const nav=el('div',undefined,'review-grid');
-  doc.items.forEach((x,j)=>nav.append(btn(x.title,()=>{i=j;show=false;render();},j===i)));
+  try{sessionStorage.setItem('icci-originals-position-v1',JSON.stringify({d,i}));}catch{}
+  const nav=el('div',undefined,'question-nav');
+  const field=el('label','当前题目 · '+(i+1)+' / '+doc.items.length,'question-select');
+  const pick=el('select');pick.setAttribute('aria-label','选择原文题目');
+  doc.items.forEach((x,j)=>{const o=el('option',x.title);o.value=String(j);pick.append(o);});
+  pick.value=String(i);pick.onchange=()=>{i=Number(pick.value);show=false;render();$('study').scrollIntoView({block:'start'});$('study').querySelector('select')?.focus({preventScroll:true});};
+  field.append(pick);
+  const controls=el('div',undefined,'question-controls');
+  const move=(delta)=>{i+=delta;show=false;render();$('study').scrollIntoView({block:'start'});};
+  const prev=btn('上一题',()=>move(-1)),next=btn('下一题',()=>move(1));
+  prev.disabled=i===0;next.disabled=i===doc.items.length-1;
+  controls.append(prev,next);nav.append(field,controls);
   const modes=el('div',undefined,'actions');
   for(const [key,label] of [['full','① 完整原文'],['head','② 只背原文小标题'],['write','③ 闭卷输出']])modes.append(btn(label,()=>{m=key;show=false;render();},m===key));
   box.replaceChildren(nav,el('h2',q.title),modes);

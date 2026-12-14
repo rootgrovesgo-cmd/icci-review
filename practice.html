@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f6f7f3">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>StudyFormer · 日常训练</title>
+  <link rel="stylesheet" href="./style.css?v=a3f77e42fe">
+  <script defer src="./builtin-bank.js?v=49f4c1ec"></script>
+  <script defer src="./target-coach.js?v=865898a2b6"></script>
+  <script defer src="./app.js?v=ac5218e732"></script>
+  <script defer src="./guide.js?v=2332663a72"></script>
+  <script defer src="./learn.js?v=dbf6047098"></script>
+  <script defer src="./mission.js?v=5d831f7053"></script>
+  <script defer src="./round.js?v=e201f1a04e"></script>
+  <script defer src="./cases.js?v=63333a6731"></script>
+  <script defer src="./headline-checks.js?v=b379c56edd"></script>
+  <script defer src="./headings.js?v=fedf90e25f"></script>
+  <script defer src="./daily.js?v=2402189525"></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="mast">
+      <a class="app-brand" href="./"><strong>StudyFormer</strong><span>返回首页</span></a>
+      <button id="plan-toggle" type="button" aria-controls="plan-drawer" aria-expanded="false" hidden>今日安排</button>
+    </div>
+  </header>
+  <main class="workspace">
+    <p id="notice" role="status" hidden></p>
+    <aside id="plan-drawer" class="plan-drawer" aria-labelledby="plan-title" hidden>
+      <div class="plan-heading"><h2 id="plan-title">今日训练</h2><span id="day-date"></span></div>
+      <div id="duration" role="group" aria-label="今天有多少时间"></div>
+      <p id="plan-progress"></p>
+      <div id="route" class="plan-route"></div>
+      <div class="session-clock">
+        <span>已用 <strong id="session-time">0:00:00</strong></span>
+        <button type="button" id="session-toggle">开始计时</button>
+      </div>
+      <button type="button" id="open-titles">小标题精修</button>
+      <button type="button" id="open-records">今日复盘与历史答卷</button>
+      <details class="study-tools">
+        <summary>单项练习与题库</summary>
+        <nav id="tabs" aria-label="单项练习">
+          <button type="button" data-mode="learn">原链精读</button>
+          <button type="button" data-mode="guide">按题眼选链</button>
+          <button type="button" data-mode="cards">随机抽卡</button>
+          <button type="button" data-mode="write">自由选题</button>
+          <button type="button" data-mode="errors">错题回炉</button>
+          <button type="button" id="old-work" hidden>接着写旧版答卷</button>
+        </nav>
+        <p id="status"></p>
+        <button type="button" id="replace-bank">更新本机题库</button>
+      </details>
+    </aside>
+    <input id="file" type="file" accept=".json,application/json" hidden>
+    <section class="study-desk" aria-label="当前练习">
+      <div id="day-heading" hidden></div>
+      <div id="panel"></div>
+    </section>
+  </main>
+  <footer>练习保存在本机浏览器。140 分为训练目标，复述和论证由你对照材料自评。</footer>
+</body>
+</html>
